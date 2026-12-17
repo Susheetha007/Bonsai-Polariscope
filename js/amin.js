@@ -227,13 +227,82 @@ function initializeGame() {
     // Redraw the garden scene for each animation frame.
     function drawGarden(time) {
 
-    // Draw a soft green sky across the top of the garden.
-    context.fillStyle = "#b8cf9f";
+    // Draw the soft atmospheric sky behind the miniature terraced garden.
+    const skyGradient = context.createLinearGradient(0, 0, 0, 360);
+    skyGradient.addColorStop(0, "#d8dfbd");
+    skyGradient.addColorStop(0.58, "#bdd1a4");
+    skyGradient.addColorStop(1, "#91b486");
+    context.fillStyle = skyGradient;
     context.fillRect(0, 0, canvas.width, 360);
 
-    // Draw a darker green ground along the bottom.
-    context.fillStyle = "#567d46";
-    context.fillRect(0, 360, canvas.width, canvas.height - 360);
+    // Gentle distant hills give the bonsai garden a layered, miniature scale.
+    context.fillStyle = "rgba(126, 163, 119, 0.46)";
+    context.beginPath();
+    context.moveTo(0, 238);
+    context.quadraticCurveTo(95, 180, 210, 232);
+    context.quadraticCurveTo(330, 164, 440, 218);
+    context.quadraticCurveTo(610, 168, 770, 228);
+    context.quadraticCurveTo(875, 182, 960, 218);
+    context.lineTo(960, 360);
+    context.lineTo(0, 360);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "rgba(91, 137, 87, 0.32)";
+    context.beginPath();
+    context.moveTo(0, 278);
+    context.quadraticCurveTo(155, 220, 300, 276);
+    context.quadraticCurveTo(470, 208, 620, 270);
+    context.quadraticCurveTo(790, 212, 960, 264);
+    context.lineTo(960, 360);
+    context.lineTo(0, 360);
+    context.closePath();
+    context.fill();
+
+    // Build broad, stepped terrace bands across the garden floor.
+    context.fillStyle = "#728d61";
+    context.beginPath();
+    context.moveTo(0, 360);
+    context.lineTo(960, 360);
+    context.lineTo(960, 510);
+    context.quadraticCurveTo(820, 488, 660, 510);
+    context.quadraticCurveTo(500, 532, 340, 508);
+    context.quadraticCurveTo(170, 484, 0, 512);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#91a276";
+    context.fillRect(0, 360, 960, 18);
+    context.fillStyle = "#536b4d";
+    context.fillRect(0, 378, 960, 7);
+
+    // Moss-covered retaining edges separate the miniature terraces.
+    context.fillStyle = "#668b54";
+    context.beginPath();
+    context.moveTo(0, 420);
+    context.quadraticCurveTo(180, 398, 350, 424);
+    context.quadraticCurveTo(520, 448, 700, 418);
+    context.quadraticCurveTo(830, 398, 960, 420);
+    context.lineTo(960, 445);
+    context.quadraticCurveTo(820, 426, 700, 442);
+    context.quadraticCurveTo(520, 472, 350, 448);
+    context.quadraticCurveTo(180, 424, 0, 446);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#9ba58a";
+    context.fillRect(0, 444, 960, 66);
+
+    context.fillStyle = "#65705f";
+    context.beginPath();
+    context.moveTo(0, 510);
+    context.quadraticCurveTo(170, 492, 340, 510);
+    context.quadraticCurveTo(520, 528, 700, 506);
+    context.quadraticCurveTo(830, 494, 960, 510);
+    context.lineTo(960, 540);
+    context.lineTo(0, 540);
+    context.closePath();
+    context.fill();
 
     // Draw the bonsai trunk using a slightly curved shape.
     context.strokeStyle = "#72523a";
@@ -337,6 +406,127 @@ function initializeGame() {
     drawStone(650, 438, 56, 34, "#a18e79", "#d5c6b1");
     drawStone(760, 478, 78, 46, "#7d8580", "#bec4bb");
     drawStone(860, 420, 48, 30, "#9a7d62", "#cdbda7");
+
+    // Soft moss, gravel, and small shrubs add natural terrace detail.
+    function drawMossPatch(centerX, groundY, width) {
+        context.save();
+        context.fillStyle = "rgba(74, 121, 62, 0.72)";
+        context.beginPath();
+        context.ellipse(centerX, groundY, width * 0.5, 9, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "rgba(129, 156, 79, 0.82)";
+        for (let index = 0; index < 9; index++) {
+            const offset = (index - 4) * (width / 10);
+            context.beginPath();
+            context.arc(
+                centerX + offset,
+                groundY - (index % 3) * 2,
+                4 + (index % 2),
+                0,
+                Math.PI * 2
+            );
+            context.fill();
+        }
+        context.restore();
+    }
+
+    function drawGravelArea(startX, topY, width, height) {
+        context.save();
+        context.fillStyle = "rgba(183, 180, 155, 0.72)";
+        context.beginPath();
+        context.ellipse(startX + width * 0.5, topY + height * 0.5,
+            width * 0.5, height * 0.5, 0, 0, Math.PI * 2);
+        context.fill();
+
+        const gravelColors = ["#b7b09c", "#817f70", "#c8c2aa", "#969785"];
+        for (let row = 0; row < 4; row++) {
+            for (let column = 0; column < Math.floor(width / 18); column++) {
+                const pebbleX = startX + 9 + column * 18 + (row % 2) * 7;
+                const pebbleY = topY + 7 + row * 11;
+                context.fillStyle = gravelColors[(row + column) % gravelColors.length];
+                context.beginPath();
+                context.ellipse(pebbleX, pebbleY, 3.2, 2.1,
+                    (row + column) * 0.4, 0, Math.PI * 2);
+                context.fill();
+            }
+        }
+        context.restore();
+    }
+
+    drawMossPatch(325, 433, 86);
+    drawMossPatch(612, 455, 74);
+    drawMossPatch(820, 402, 58);
+    drawMossPatch(930, 490, 82);
+    drawGravelArea(340, 462, 150, 38);
+    drawGravelArea(780, 475, 130, 34);
+
+    function drawSmallBonsai(centerX, baseY, scale) {
+        context.save();
+
+        context.fillStyle = "rgba(45, 61, 38, 0.20)";
+        context.beginPath();
+        context.ellipse(centerX, baseY + 5, 28 * scale, 6 * scale,
+            0, 0, Math.PI * 2);
+        context.fill();
+
+        context.fillStyle = "#6f5038";
+        context.fillRect(centerX - 19 * scale, baseY - 7 * scale,
+            38 * scale, 8 * scale);
+        context.fillStyle = "#96704e";
+        context.beginPath();
+        context.moveTo(centerX - 15 * scale, baseY - 20 * scale);
+        context.lineTo(centerX + 15 * scale, baseY - 20 * scale);
+        context.lineTo(centerX + 11 * scale, baseY - 7 * scale);
+        context.lineTo(centerX - 11 * scale, baseY - 7 * scale);
+        context.closePath();
+        context.fill();
+
+        context.strokeStyle = "#73523a";
+        context.lineWidth = 5 * scale;
+        context.lineCap = "round";
+        context.beginPath();
+        context.moveTo(centerX, baseY - 20 * scale);
+        context.bezierCurveTo(centerX - 3 * scale, baseY - 43 * scale,
+            centerX + 8 * scale, baseY - 57 * scale,
+            centerX - 2 * scale, baseY - 74 * scale);
+        context.stroke();
+
+        context.lineWidth = 3 * scale;
+        context.beginPath();
+        context.moveTo(centerX - 1 * scale, baseY - 48 * scale);
+        context.quadraticCurveTo(centerX - 20 * scale, baseY - 58 * scale,
+            centerX - 30 * scale, baseY - 50 * scale);
+        context.moveTo(centerX + 1 * scale, baseY - 58 * scale);
+        context.quadraticCurveTo(centerX + 18 * scale, baseY - 68 * scale,
+            centerX + 27 * scale, baseY - 62 * scale);
+        context.stroke();
+
+        const clusters = [
+            { x: -28, y: -53, rx: 20, ry: 10, color: "#4f7d48" },
+            { x: -10, y: -68, rx: 23, ry: 12, color: "#679151" },
+            { x: 16, y: -61, rx: 21, ry: 11, color: "#557f48" },
+            { x: 2, y: -82, rx: 18, ry: 9, color: "#789d5d" }
+        ];
+        for (const cluster of clusters) {
+            context.fillStyle = cluster.color;
+            context.beginPath();
+            context.ellipse(
+                centerX + cluster.x * scale,
+                baseY + cluster.y * scale,
+                cluster.rx * scale,
+                cluster.ry * scale,
+                0,
+                0,
+                Math.PI * 2
+            );
+            context.fill();
+        }
+
+        context.restore();
+    }
+
+    drawSmallBonsai(70, 415, 0.72);
+    drawSmallBonsai(925, 398, 0.68);
 
     // Draw a wooden platform with simple grain marks.
     function drawWoodPlatform(startX, topY, width, height) {
