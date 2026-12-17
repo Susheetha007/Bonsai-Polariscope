@@ -16,12 +16,14 @@ function initializeGame() {
     canvas.height = 540;
 
     // The starting wooden platform and player position.
-    const playerPlatformLeft = 560;
-    const playerPlatformRight = 750;
+    const woodenPlatforms = [
+        { left: 560, top: 280, right: 750 }
+    ];
     let playerX = 620;
     const playerStartingPlatformTop = 280;
     let playerY = playerStartingPlatformTop;
     let playerVerticalVelocity = 0;
+    let playerIsGrounded = true;
     const gravity = 900;
     const jumpVelocity = -430;
     const playerSpeed = 150;
@@ -36,8 +38,9 @@ function initializeGame() {
         }
         if (event.code === "Space" || event.key === " ") {
             event.preventDefault();
-            if (playerY === playerStartingPlatformTop && playerVerticalVelocity === 0 && !event.repeat) {
+            if (playerIsGrounded && playerVerticalVelocity === 0 && !event.repeat) {
                 playerVerticalVelocity = jumpVelocity;
+                playerIsGrounded = false;
             }
         }
     });
@@ -345,7 +348,7 @@ function initializeGame() {
         // Soft shadow beneath the character.
         context.fillStyle = "rgba(40, 48, 34, 0.28)";
         context.beginPath();
-        context.ellipse(centerX, 283, 18, 5, 0, 0, Math.PI * 2);
+        context.ellipse(centerX, platformTopY + 3, 18, 5, 0, 0, Math.PI * 2);
         context.fill();
 
         // Brown boots keep the character grounded on the wooden platform.
@@ -434,18 +437,61 @@ function initializeGame() {
             playerX += playerSpeed * elapsedSeconds;
         }
 
-        // Keep the player fully inside the left and right edges of the platform.
-        playerX = Math.max(playerPlatformLeft + 18, Math.min(playerPlatformRight - 18, playerX));
+        // Keep the player fully inside the canvas while it moves between platforms.
+        playerX = Math.max(18, Math.min(canvas.width - 18, playerX));
 
-        // Apply gravity to the jump and return the player to the starting platform.
-        if (playerY < playerStartingPlatformTop || playerVerticalVelocity !== 0) {
+        // Stop treating a platform as support once the player walks off its top.
+        if (playerIsGrounded) {
+            const isStillOnPlatform = woodenPlatforms.some((platform) =>
+                playerY === platform.top &&
+                playerX + 16 > platform.left &&
+                playerX - 16 < platform.right
+            );
+            if (!isStillOnPlatform) {
+                playerIsGrounded = false;
+            }
+        }
+
+        // Apply gravity whenever the player is airborne.
+        if (!playerIsGrounded || playerVerticalVelocity !== 0) {
+            const previousPlayerY = playerY;
             playerVerticalVelocity += gravity * elapsedSeconds;
             playerY += playerVerticalVelocity * elapsedSeconds;
 
-            if (playerY >= playerStartingPlatformTop) {
-                playerY = playerStartingPlatformTop;
-                playerVerticalVelocity = 0;
+            // Landing is checked only while moving downward, so the player cannot
+            // pass through a wooden platform.
+            if (playerVerticalVelocity >= 0) {
+                let landingTop = null;
+
+                for (const platform of woodenPlatforms) {
+                    const overlapsPlatform =
+                        playerX + 16 > platform.left &&
+                        playerX - 16 < platform.right;
+                    const crossesPlatformTop =
+                        previousPlayerY <= platform.top &&
+                        playerY >= platform.top;
+
+                    if (overlapsPlatform && crossesPlatformTop) {
+                        if (landingTop === null || platform.top < landingTop) {
+                            landingTop = platform.top;
+                        }
+                    }
+                }
+
+                if (landingTop !== null) {
+                    playerY = landingTop;
+                    playerVerticalVelocity = 0;
+                    playerIsGrounded = true;
+                }
             }
+        }
+
+        // Recover from a missed platform back on the starting wooden platform.
+        if (playerY > canvas.height + 70) {
+            playerX = 620;
+            playerY = playerStartingPlatformTop;
+            playerVerticalVelocity = 0;
+            playerIsGrounded = true;
         }
 
         context.clearRect(0, 0, canvas.width, canvas.height);
