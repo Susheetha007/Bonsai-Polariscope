@@ -125,6 +125,91 @@ function initializeGame() {
     drawStone(650, 438, 56, 34, "#a18e79", "#d5c6b1");
     drawStone(760, 478, 78, 46, "#7d8580", "#bec4bb");
     drawStone(860, 420, 48, 30, "#9a7d62", "#cdbda7");
+
+    // Draw a wooden platform with simple grain marks.
+    function drawWoodPlatform(startX, topY, width, height) {
+        context.save();
+
+        // A small dark shadow gives the platform a resting position.
+        context.fillStyle = "rgba(40, 48, 34, 0.24)";
+        context.fillRect(startX + 5, topY + height + 3, width, 6);
+
+        // Draw the brown wooden top and darker side.
+        context.fillStyle = "#75513a";
+        context.beginPath();
+        context.moveTo(startX, topY);
+        context.lineTo(startX + width - 8, topY);
+        context.lineTo(startX + width, topY + height - 5);
+        context.lineTo(startX + width - 12, topY + height);
+        context.lineTo(startX + 6, topY + height);
+        context.lineTo(startX, topY + height - 6);
+        context.closePath();
+        context.fill();
+
+        context.fillStyle = "#533928";
+        context.fillRect(startX + 6, topY + height - 7, width - 18, 7);
+
+        // Short uneven lines suggest natural wood grain.
+        context.strokeStyle = "#a17750";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(startX + 18, topY + 8);
+        context.lineTo(startX + 62, topY + 6);
+        context.moveTo(startX + 78, topY + 13);
+        context.lineTo(startX + 128, topY + 10);
+        context.moveTo(startX + 145, topY + 7);
+        context.lineTo(startX + width - 18, topY + 9);
+        context.stroke();
+
+        context.restore();
+    }
+
+    // Draw a grey stone platform with small surface cracks.
+    function drawStonePlatform(startX, topY, width, height) {
+        context.save();
+
+        // Shadow beneath the stone platform.
+        context.fillStyle = "rgba(40, 48, 34, 0.25)";
+        context.fillRect(startX + 8, topY + height + 3, width - 12, 6);
+
+        // Draw an uneven stone block shape.
+        context.fillStyle = "#85877f";
+        context.beginPath();
+        context.moveTo(startX + 6, topY);
+        context.lineTo(startX + width - 10, topY);
+        context.lineTo(startX + width, topY + height - 8);
+        context.lineTo(startX + width - 7, topY + height);
+        context.lineTo(startX + 10, topY + height);
+        context.lineTo(startX, topY + height - 8);
+        context.closePath();
+        context.fill();
+
+        context.fillStyle = "#686b65";
+        context.fillRect(startX + 10, topY + height - 8, width - 20, 8);
+
+        // Lighter patches and cracks add a natural stone texture.
+        context.fillStyle = "rgba(205, 207, 198, 0.55)";
+        context.beginPath();
+        context.ellipse(startX + width * 0.28, topY + 10, 18, 5, -0.12, 0, Math.PI * 2);
+        context.fill();
+
+        context.strokeStyle = "#5d6059";
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo(startX + width * 0.55, topY + 4);
+        context.lineTo(startX + width * 0.60, topY + 11);
+        context.lineTo(startX + width * 0.57, topY + 16);
+        context.moveTo(startX + width * 0.78, topY + 5);
+        context.lineTo(startX + width * 0.74, topY + 12);
+        context.stroke();
+
+        context.restore();
+    }
+
+    // Three platforms at different heights give future jumping paths.
+    drawStonePlatform(390, 352, 180, 30);
+    drawWoodPlatform(560, 280, 190, 26);
+    drawStonePlatform(730, 205, 170, 30);
 }
 
 // Run initialization when this JavaScript file loads.
