@@ -360,7 +360,7 @@ function initializeGame() {
     drawStonePlatform(730, 205, 170, 30);
 
     // Draw one transparent glass bridge between two platforms.
-    function drawGlassBridge(startX, startY, endX, endY, bridgeWidth) {
+    function drawGlassBridge(startX, startY, endX, endY, bridgeWidth, time) {
         context.save();
 
         // A light cyan fill creates a see-through glass surface.
@@ -444,12 +444,64 @@ function initializeGame() {
             context.globalAlpha = 1;
         }
 
+        // Draw clearly visible color barriers that cycle red -> amber -> cyan.
+        const bridgeLength = Math.hypot(endX - startX, endY - startY);
+        const bridgeAngle = Math.atan2(endY - startY, endX - startX);
+        const cycleDuration = 2400;
+        const cyclePosition = (time % cycleDuration) / cycleDuration;
+        const barrierColors = [
+            { fill: "#ef3f45", glow: "rgba(239, 63, 69, 0.55)" },
+            { fill: "#f2b84b", glow: "rgba(242, 184, 75, 0.55)" },
+            { fill: "#4bcbd6", glow: "rgba(75, 203, 214, 0.55)" }
+        ];
+        const cycleIndex = Math.floor((time % cycleDuration) / (cycleDuration / 3));
+        const movingPosition = (cyclePosition * (bridgeLength + 32) - 16);
+
+        context.translate(startX, startY);
+        context.rotate(bridgeAngle);
+        context.beginPath();
+        context.rect(0, -bridgeWidth / 2, bridgeLength, bridgeWidth);
+        context.clip();
+
+        const barriers = [
+            { position: movingPosition, colorIndex: cycleIndex },
+            { position: movingPosition - bridgeLength * 0.5, colorIndex: (cycleIndex + 1) % 3 },
+            { position: movingPosition - bridgeLength, colorIndex: (cycleIndex + 2) % 3 }
+        ];
+
+        for (const barrier of barriers) {
+            if (barrier.position < -12 || barrier.position > bridgeLength + 12) {
+                continue;
+            }
+
+            const barrierColor = barrierColors[barrier.colorIndex];
+            context.save();
+            context.shadowColor = barrierColor.glow;
+            context.shadowBlur = 8;
+            context.fillStyle = barrierColor.fill;
+            context.beginPath();
+            context.moveTo(barrier.position - 7, -bridgeWidth * 0.72);
+            context.lineTo(barrier.position + 7, -bridgeWidth * 0.72);
+            context.lineTo(barrier.position + 4, bridgeWidth * 0.72);
+            context.lineTo(barrier.position - 4, bridgeWidth * 0.72);
+            context.closePath();
+            context.fill();
+            context.restore();
+
+            context.strokeStyle = "rgba(255, 255, 255, 0.88)";
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.moveTo(barrier.position, -bridgeWidth * 0.58);
+            context.lineTo(barrier.position, bridgeWidth * 0.58);
+            context.stroke();
+        }
+
         context.restore();
     }
 
     // Connect the three existing platforms with two glass bridges.
-    drawGlassBridge(565, 352, 640, 280, 16);
-    drawGlassBridge(745, 280, 790, 205, 16);
+    drawGlassBridge(565, 352, 640, 280, 16, time);
+    drawGlassBridge(745, 280, 790, 205, 16, time);
 
     // Draw rotating canopy-pruning cross-filter arrays above the bridges.
     // These are visual inspection elements and do not alter bridge or platform
