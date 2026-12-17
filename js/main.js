@@ -52,6 +52,10 @@ function initializeGame() {
     let levelOneSafeCrossingStarted = false;
     let levelOneCompleted = false;
     let levelTwoCompleted = false;
+    let branchKnotCollision = false;
+    let colorBarrierCollision = false;
+    let branchKnotCollisionUntil = 0;
+    let colorBarrierCollisionUntil = 0;
     const levelOneBridgePaths = [
         { startX: 565, startY: 352, endX: 790, endY: 205 }
     ];
@@ -132,6 +136,72 @@ function initializeGame() {
             return "ALIGNED";
         }
         return clockwiseDistance <= counterclockwiseDistance ? "E: turn right" : "Q: turn left";
+    }
+
+    function getSafePathStatus() {
+        if (adventureLevel === 1) {
+            if (levelOneCompleted) {
+                return "COMPLETED";
+            }
+            if (!getCrossFilterAlignment()) {
+                return "BLOCKED - align 45°";
+            }
+            return isPlayerOnLevelOneSafeBridge()
+                ? "OPEN - on safe route"
+                : "OPEN - cross the marked bridge";
+        }
+
+        if (levelTwoCompleted) {
+            return "COMPLETED";
+        }
+        if (!getCrossFilterAlignment()) {
+            return "BLOCKED - align 45°";
+        }
+        return "OPEN - avoid red and yellow barriers";
+    }
+
+    function getVisibleBarrierStatus(time) {
+        if (adventureLevel !== 2) {
+            return "NONE - Level 1 route";
+        }
+
+        const names = ["RED", "YELLOW", "CYAN"];
+        const activeNames = new Set();
+        for (const bridge of getActiveBridgePaths()) {
+            const barriers = getLevelTwoBarrierPositions(
+                bridge.startX,
+                bridge.startY,
+                bridge.endX,
+                bridge.endY,
+                time
+            );
+            for (const barrier of barriers) {
+                activeNames.add(names[barrier.colorIndex]);
+            }
+        }
+        if (activeNames.size === 0) {
+            return "CLEAR - cyan safe";
+        }
+
+        return `${Array.from(activeNames).join(" / ")} active - cyan safe`;
+    }
+
+    function getHudState(time) {
+        const aligned = getCrossFilterAlignment();
+        return {
+            level: adventureLevel,
+            filterAngle: normalizeAngle(crossFilters.angle),
+            filterAlignment: aligned ? "ALIGNED" : "MISALIGNED",
+            stressPatterns: aligned ? "VISIBLE" : "HIDDEN",
+            safePath: getSafePathStatus(),
+            colorBarriers: getVisibleBarrierStatus(time),
+            branchKnots: branchKnotCollision
+                ? "COLLISION - player reset"
+                : (adventureLevel === 2 ? "CLEAR - no knot impact" : "NONE - Level 1"),
+            barrierCollision: colorBarrierCollision
+                ? "COLLISION - player reset"
+                : (adventureLevel === 2 ? "CLEAR - no barrier impact" : "NONE")
+        };
     }
 
     function rotateCrossFilters(angleChange) {
@@ -218,6 +288,10 @@ function initializeGame() {
             playerY = adventureLevel === 2 ? 352 : 352;
             playerVerticalVelocity = 0;
             playerIsGrounded = true;
+            branchKnotCollision = false;
+            colorBarrierCollision = false;
+            branchKnotCollisionUntil = 0;
+            colorBarrierCollisionUntil = 0;
             if (adventureLevel === 1) {
                 levelOneSafeCrossingStarted = false;
                 levelOneCompleted = false;
@@ -228,7 +302,10 @@ function initializeGame() {
         getLevel: () => adventureLevel,
         isLevelOneCompleted: () => levelOneCompleted,
         isLevelTwoCompleted: () => levelTwoCompleted,
-        areBranchKnotsActive: () => adventureLevel === 2
+        areBranchKnotsActive: () => adventureLevel === 2,
+        getHudState: () => getHudState(
+            typeof performance !== "undefined" ? performance.now() : 0
+        )
     };
 
     // Listen for movement and jump keys without allowing page scrolling.
@@ -1124,123 +1201,99 @@ function initializeGame() {
         context.restore();
     }
 
-    // Beginner HUD: keep the objective, filter angle, and alignment result
-    // visible without covering the terrace scene.
-    if (adventureLevel === 1) {
+    // Centralized HUD: this is redrawn from the live game state every frame.
+    function drawHud(time) {
+        const hud = getHudState(time);
+        const aligned = hud.filterAlignment === "ALIGNED";
+        const completed = adventureLevel === 1
+            ? levelOneCompleted
+            : levelTwoCompleted;
+
         context.save();
         context.translate(18, 18);
-
-        context.fillStyle = "rgba(239, 240, 215, 0.92)";
-        context.fillRect(0, 0, 278, 82);
-        context.strokeStyle = "rgba(49, 93, 66, 0.72)";
+        context.fillStyle = adventureLevel === 1
+            ? "rgba(239, 240, 215, 0.94)"
+            : "rgba(30, 66, 49, 0.94)";
+        context.fillRect(0, 0, 330, 154);
+        context.strokeStyle = adventureLevel === 1
+            ? "rgba(49, 93, 66, 0.72)"
+            : "rgba(190, 224, 194, 0.78)";
         context.lineWidth = 2;
-        context.strokeRect(1, 1, 276, 80);
+        context.strokeRect(1, 1, 328, 152);
 
-        context.fillStyle = "#173e2d";
         context.textAlign = "left";
+        context.fillStyle = adventureLevel === 1 ? "#173e2d" : "#edf2dc";
         context.font = "bold 13px Georgia";
-        context.fillText("LEVEL 1  •  GUIDED TERRACE", 14, 20);
-
-        const aligned = getCrossFilterAlignment();
-        context.font = "12px Georgia";
-        context.fillStyle = "#3f5c49";
         context.fillText(
-            levelOneCompleted
-                ? "Level 1 Completed"
-                : aligned
-                ? "Hidden stress lines revealed"
-                : "Rotate cross-filters to reveal the safe line",
+            `LEVEL ${hud.level} - ${completed ? "COMPLETED" : "IN PROGRESS"}`,
             14,
-            39
+            20
         );
 
-        context.fillStyle = "#d0d6b8";
-        context.fillRect(14, 50, 250, 8);
-        const dialAngle = normalizeAngle(crossFilters.angle);
-        const angleFromTarget = Math.min(
-            Math.abs(dialAngle - crossFilters.targetAngle),
-            360 - Math.abs(dialAngle - crossFilters.targetAngle)
-        );
-        const progress = Math.max(0, Math.min(1,
-            1 - angleFromTarget / crossFilters.targetAngle
-        ));
-        context.fillStyle = levelOneCompleted
+        context.font = "11px Georgia";
+        const rows = [
+            {
+                text: `POLARISCOPE: ${hud.filterAngle}° / 45° - ${hud.filterAlignment}`,
+                color: aligned
+                    ? (adventureLevel === 1 ? "#26766f" : "#91ded1")
+                    : (adventureLevel === 1 ? "#526b57" : "#dce9ca")
+            },
+            {
+                text: `STRESS PATTERNS: ${hud.stressPatterns}`,
+                color: aligned
+                    ? (adventureLevel === 1 ? "#26766f" : "#91ded1")
+                    : (adventureLevel === 1 ? "#526b57" : "#dce9ca")
+            },
+            {
+                text: `SAFE PATH: ${hud.safePath}`,
+                color: hud.safePath.startsWith("COMPLETED") || hud.safePath.startsWith("OPEN")
+                    ? (adventureLevel === 1 ? "#26766f" : "#91ded1")
+                    : (adventureLevel === 1 ? "#9a6725" : "#f0c45c")
+            },
+            {
+                text: `COLOR BARRIERS: ${hud.colorBarriers}`,
+                color: adventureLevel === 1
+                    ? "#526b57"
+                    : (colorBarrierCollision ? "#ef3f45" : "#dce9ca")
+            },
+            {
+                text: `BRANCH KNOTS: ${hud.branchKnots}`,
+                color: branchKnotCollision
+                    ? "#ef3f45"
+                    : (adventureLevel === 1 ? "#526b57" : "#91ded1")
+            },
+            {
+                text: `BARRIER COLLISION: ${hud.barrierCollision}`,
+                color: colorBarrierCollision
+                    ? "#ef3f45"
+                    : (adventureLevel === 1 ? "#526b57" : "#91ded1")
+            }
+        ];
+
+        rows.forEach((row, index) => {
+            context.fillStyle = row.color;
+            context.fillText(row.text, 14, 42 + index * 18);
+        });
+
+        context.fillStyle = adventureLevel === 1 ? "#d0d6b8" : "#a8b69b";
+        context.fillRect(14, 136, 302, 7);
+        context.fillStyle = aligned
             ? "#48a69d"
-            : aligned
-                ? "#48a69d"
-                : "#d2b64f";
+            : "#d2b64f";
+        const angleDistance = Math.min(
+            Math.abs(hud.filterAngle - 45),
+            360 - Math.abs(hud.filterAngle - 45)
+        );
         context.fillRect(
             14,
-            50,
-            levelOneCompleted ? 250 : 250 * progress,
-            8
-        );
-
-        context.font = "bold 11px Georgia";
-        context.fillStyle = levelOneCompleted
-            ? "#26766f"
-            : aligned
-                ? "#26766f"
-                : "#526b57";
-        context.fillText(
-            levelOneCompleted
-                ? "Level 1 Completed"
-                : `${Math.round(dialAngle)}°  /  45°  •  ${getFilterRotationHint()}`,
-            14,
-            73
+            136,
+            302 * Math.max(0, 1 - angleDistance / 45),
+            7
         );
         context.restore();
     }
 
-    if (adventureLevel === 2) {
-        context.save();
-        context.translate(18, 18);
-        context.fillStyle = "rgba(30, 66, 49, 0.92)";
-        context.fillRect(0, 0, 286, 94);
-        context.strokeStyle = "rgba(190, 224, 194, 0.78)";
-        context.lineWidth = 2;
-        context.strokeRect(1, 1, 284, 92);
-
-        context.fillStyle = "#edf2dc";
-        context.textAlign = "left";
-        context.font = "bold 13px Georgia";
-        context.fillText("LEVEL 2  •  ADVANCED TERRACE", 14, 20);
-
-        const aligned = getCrossFilterAlignment();
-        context.font = "12px Georgia";
-        context.fillStyle = aligned ? "#91ded1" : "#dce9ca";
-        context.fillText(
-            levelTwoCompleted
-                ? "Level 2 Completed"
-                : aligned
-                ? "Complex stress network revealed"
-                : "Align the cross-filters at 45°",
-            14,
-            40
-        );
-        context.fillText(
-            "Avoid branch knots; cross only on aligned nodes",
-            14,
-            58
-        );
-
-        context.fillStyle = "#a8b69b";
-        context.fillRect(14, 70, 258, 7);
-        const dialAngle = normalizeAngle(crossFilters.angle);
-        const angleDistance = Math.min(
-            Math.abs(dialAngle - 45),
-            360 - Math.abs(dialAngle - 45)
-        );
-        context.fillStyle = aligned ? "#72cfc1" : "#d7ad4c";
-        context.fillRect(14, 70, 258 * (1 - angleDistance / 45), 7);
-        context.font = "bold 11px Georgia";
-        context.fillText(
-            `${Math.round(dialAngle)}°  /  45°  •  ${getFilterRotationHint()}`,
-            14,
-            88
-        );
-        context.restore();
-    }
+    drawHud(time);
 
     // Compact cross-filter dial: mouse drag/wheel or Q/E rotate the filters.
     function drawCrossFilterDial() {
@@ -1433,6 +1486,8 @@ function initializeGame() {
         // Use elapsed time so movement feels the same on fast and slow screens.
         const elapsedSeconds = previousTime ? (time - previousTime) / 1000 : 0;
         previousTime = time;
+        branchKnotCollision = time < branchKnotCollisionUntil;
+        colorBarrierCollision = time < colorBarrierCollisionUntil;
 
         if (pressedKeys.ArrowLeft) {
             playerX -= playerSpeed * elapsedSeconds;
@@ -1467,6 +1522,8 @@ function initializeGame() {
                     );
 
                     if (collisionDistance < knot.radius + 14) {
+                        branchKnotCollision = true;
+                        branchKnotCollisionUntil = time + 900;
                         playerX = 410;
                         playerY = playerStartingPlatformTop;
                         playerVerticalVelocity = 0;
@@ -1495,6 +1552,8 @@ function initializeGame() {
                         );
 
                         if (collisionDistance < 18) {
+                            colorBarrierCollision = true;
+                            colorBarrierCollisionUntil = time + 900;
                             playerX = 410;
                             playerY = playerStartingPlatformTop;
                             playerVerticalVelocity = 0;
