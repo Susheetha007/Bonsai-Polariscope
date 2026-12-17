@@ -19,15 +19,26 @@ function initializeGame() {
     const playerPlatformLeft = 560;
     const playerPlatformRight = 750;
     let playerX = 620;
+    const playerStartingPlatformTop = 280;
+    let playerY = playerStartingPlatformTop;
+    let playerVerticalVelocity = 0;
+    const gravity = 900;
+    const jumpVelocity = -430;
     const playerSpeed = 150;
     const pressedKeys = {};
     let previousTime = 0;
 
-    // Listen for left and right arrow keys without allowing page scrolling.
+    // Listen for movement and jump keys without allowing page scrolling.
     window.addEventListener("keydown", (event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
             pressedKeys[event.key] = true;
+        }
+        if (event.code === "Space" || event.key === " ") {
+            event.preventDefault();
+            if (playerY === playerStartingPlatformTop && playerVerticalVelocity === 0 && !event.repeat) {
+                playerVerticalVelocity = jumpVelocity;
+            }
         }
     });
 
@@ -334,7 +345,7 @@ function initializeGame() {
         // Soft shadow beneath the character.
         context.fillStyle = "rgba(40, 48, 34, 0.28)";
         context.beginPath();
-        context.ellipse(centerX, platformTopY + 3, 18, 5, 0, 0, Math.PI * 2);
+        context.ellipse(centerX, 283, 18, 5, 0, 0, Math.PI * 2);
         context.fill();
 
         // Brown boots keep the character grounded on the wooden platform.
@@ -379,7 +390,7 @@ function initializeGame() {
     }
 
     // Draw the player at the starting position on the wooden platform.
-    drawPlayer(playerX, 280);
+    drawPlayer(playerX, playerY);
 
     // Draw a few small leaves that float gently through the garden.
     function drawMovingLeaves(time) {
@@ -425,6 +436,17 @@ function initializeGame() {
 
         // Keep the player fully inside the left and right edges of the platform.
         playerX = Math.max(playerPlatformLeft + 18, Math.min(playerPlatformRight - 18, playerX));
+
+        // Apply gravity to the jump and return the player to the starting platform.
+        if (playerY < playerStartingPlatformTop || playerVerticalVelocity !== 0) {
+            playerVerticalVelocity += gravity * elapsedSeconds;
+            playerY += playerVerticalVelocity * elapsedSeconds;
+
+            if (playerY >= playerStartingPlatformTop) {
+                playerY = playerStartingPlatformTop;
+                playerVerticalVelocity = 0;
+            }
+        }
 
         context.clearRect(0, 0, canvas.width, canvas.height);
         drawGarden(time);
