@@ -41,6 +41,15 @@ function initializeGame() {
     let mouseFilterRotation = false;
     let previousMouseX = 0;
     let previousMouseY = 0;
+    let adventureLevel = 2;
+    const branchBridgePaths = [
+        { startX: 565, startY: 352, endX: 640, endY: 280 },
+        { startX: 745, startY: 280, endX: 790, endY: 205 }
+    ];
+    const branchKnotSettings = [
+        { phase: 0.10, speed: 0.00032, amplitude: 5 },
+        { phase: 0.58, speed: 0.00026, amplitude: 4 }
+    ];
 
     function normalizeAngle(angle) {
         return ((angle % 360) + 360) % 360;
@@ -57,6 +66,34 @@ function initializeGame() {
         crossFilters.angle = normalizeAngle(crossFilters.angle + angleChange);
     }
 
+    function pingPong(value) {
+        const phase = value % 2;
+        return phase <= 1 ? phase : 2 - phase;
+    }
+
+    function getBranchKnotPositions(startX, startY, endX, endY, time) {
+        const bridgeLength = Math.hypot(endX - startX, endY - startY);
+        const directionX = (endX - startX) / bridgeLength;
+        const directionY = (endY - startY) / bridgeLength;
+        const normalX = -directionY;
+        const normalY = directionX;
+
+        return branchKnotSettings.map((knot, index) => {
+            const travelPhase = pingPong(
+                knot.phase + time * knot.speed + index * 0.22
+            );
+            const lateralWave = Math.sin(time * 0.0022 + index * 1.7) *
+                knot.amplitude;
+            const bridgePosition = 18 + travelPhase * (bridgeLength - 36);
+
+            return {
+                x: startX + directionX * bridgePosition + normalX * lateralWave,
+                y: startY + directionY * bridgePosition + normalY * lateralWave,
+                radius: index === 0 ? 11 : 9
+            };
+        });
+    }
+
     // Keep a small public interface for the two-level adventure state.
     window.bonsaiPolariscope = {
         getFilterAngle: () => normalizeAngle(crossFilters.angle),
@@ -64,7 +101,12 @@ function initializeGame() {
             crossFilters.angle = normalizeAngle(Number(angle) || 0);
         },
         rotateFilters: rotateCrossFilters,
-        isAligned: getCrossFilterAlignment
+        isAligned: getCrossFilterAlignment,
+        setLevel: (level) => {
+            adventureLevel = Number(level) === 2 ? 2 : 1;
+        },
+        getLevel: () => adventureLevel,
+        areBranchKnotsActive: () => adventureLevel === 2
     };
 
     // Listen for movement and jump keys without allowing page scrolling.
@@ -392,6 +434,7 @@ function initializeGame() {
             const bridgeLength = Math.hypot(endX - startX, endY - startY);
             const bridgeAngle = Math.atan2(endY - startY, endX - startX);
 
+            context.save();
             context.translate(startX, startY);
             context.rotate(bridgeAngle);
 
@@ -442,6 +485,7 @@ function initializeGame() {
             context.stroke();
 
             context.globalAlpha = 1;
+            context.restore();
         }
 
         // Draw clearly visible color barriers that cycle red -> amber -> cyan.
@@ -457,6 +501,7 @@ function initializeGame() {
         const cycleIndex = Math.floor((time % cycleDuration) / (cycleDuration / 3));
         const movingPosition = (cyclePosition * (bridgeLength + 32) - 16);
 
+        context.save();
         context.translate(startX, startY);
         context.rotate(bridgeAngle);
         context.beginPath();
@@ -497,11 +542,63 @@ function initializeGame() {
         }
 
         context.restore();
+
+        // Smooth, reusable branch-knots move only when Level 2 is active.
+        if (adventureLevel === 2) {
+            const knots = getBranchKnotPositions(startX, startY, endX, endY, time);
+
+            for (const knot of knots) {
+                context.save();
+                context.translate(knot.x, knot.y);
+                context.rotate(Math.atan2(endY - startY, endX - startX) +
+                    Math.sin(time * 0.003) * 0.18);
+
+                context.fillStyle = "rgba(44, 37, 27, 0.30)";
+                context.beginPath();
+                context.ellipse(3, knot.radius * 0.75, knot.radius * 1.05, 4, 0, 0, Math.PI * 2);
+                context.fill();
+
+                context.fillStyle = "#72513a";
+                context.beginPath();
+                context.moveTo(-knot.radius, -4);
+                context.quadraticCurveTo(-knot.radius * 0.3, -knot.radius,
+                    knot.radius * 0.8, -knot.radius * 0.65);
+                context.quadraticCurveTo(knot.radius * 1.12, 0,
+                    knot.radius * 0.55, knot.radius * 0.72);
+                context.quadraticCurveTo(-knot.radius * 0.35, knot.radius,
+                    -knot.radius, 4);
+                context.closePath();
+                context.fill();
+
+                context.strokeStyle = "#3f3327";
+                context.lineWidth = 2;
+                context.beginPath();
+                context.moveTo(-knot.radius * 0.7, -2);
+                context.quadraticCurveTo(0, knot.radius * 0.35,
+                    knot.radius * 0.55, -knot.radius * 0.42);
+                context.moveTo(-knot.radius * 0.42, 4);
+                context.quadraticCurveTo(2, -knot.radius * 0.18,
+                    knot.radius * 0.72, knot.radius * 0.25);
+                context.stroke();
+
+                context.restore();
+            }
+        }
+
+        context.restore();
     }
 
     // Connect the three existing platforms with two glass bridges.
-    drawGlassBridge(565, 352, 640, 280, 16, time);
-    drawGlassBridge(745, 280, 790, 205, 16, time);
+    for (const bridge of branchBridgePaths) {
+        drawGlassBridge(
+            bridge.startX,
+            bridge.startY,
+            bridge.endX,
+            bridge.endY,
+            16,
+            time
+        );
+    }
 
     // Draw rotating canopy-pruning cross-filter arrays above the bridges.
     // These are visual inspection elements and do not alter bridge or platform
@@ -785,6 +882,35 @@ function initializeGame() {
 
         // Keep the player fully inside the canvas while it moves between platforms.
         playerX = Math.max(18, Math.min(canvas.width - 18, playerX));
+
+        // Moving branch-knots are active in Level 2 and reset the player on impact.
+        if (adventureLevel === 2) {
+            for (const bridge of branchBridgePaths) {
+                const knots = getBranchKnotPositions(
+                    bridge.startX,
+                    bridge.startY,
+                    bridge.endX,
+                    bridge.endY,
+                    time
+                );
+
+                for (const knot of knots) {
+                    const playerCenterY = playerY - 28;
+                    const collisionDistance = Math.hypot(
+                        playerX - knot.x,
+                        playerCenterY - knot.y
+                    );
+
+                    if (collisionDistance < knot.radius + 14) {
+                        playerX = 620;
+                        playerY = playerStartingPlatformTop;
+                        playerVerticalVelocity = 0;
+                        playerIsGrounded = true;
+                        break;
+                    }
+                }
+            }
+        }
 
         // Stop treating a platform as support once the player walks off its top.
         if (playerIsGrounded) {
