@@ -210,6 +210,40 @@ function initializeGame() {
     drawStonePlatform(390, 352, 180, 30);
     drawWoodPlatform(560, 280, 190, 26);
     drawStonePlatform(730, 205, 170, 30);
+
+    // Draw one transparent glass bridge between two platforms.
+    function drawGlassBridge(startX, startY, endX, endY, bridgeWidth) {
+        context.save();
+
+        // A light cyan fill creates a see-through glass surface.
+        context.fillStyle = "rgba(150, 225, 235, 0.42)";
+        context.beginPath();
+        context.moveTo(startX, startY - bridgeWidth / 2);
+        context.lineTo(endX, endY - bridgeWidth / 2);
+        context.lineTo(endX, endY + bridgeWidth / 2);
+        context.lineTo(startX, startY + bridgeWidth / 2);
+        context.closePath();
+        context.fill();
+
+        // Thin borders make the glass edges visible.
+        context.strokeStyle = "rgba(210, 248, 250, 0.90)";
+        context.lineWidth = 2;
+        context.stroke();
+
+        // Add a subtle light reflection along the bridge.
+        context.strokeStyle = "rgba(238, 255, 255, 0.65)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(startX, startY - bridgeWidth / 2 + 4);
+        context.lineTo(endX, endY - bridgeWidth / 2 + 4);
+        context.stroke();
+
+        context.restore();
+    }
+
+    // Connect the three existing platforms with two glass bridges.
+    drawGlassBridge(565, 352, 640, 280, 16);
+    drawGlassBridge(745, 280, 790, 205, 16);
 }
 
 // Run initialization when this JavaScript file loads.
