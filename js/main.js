@@ -15,33 +15,13 @@ function initializeGame() {
     canvas.width = 960;
     canvas.height = 540;
 
-    // Set a simple bonsai garden-inspired background color.
-    context.fillStyle = "#dfe3c5";
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    // Draw a soft green sky across the top of the garden.
+    context.fillStyle = "#b8cf9f";
+    context.fillRect(0, 0, canvas.width, 360);
 
-    // Center and style the initialization message.
-    context.fillStyle = "#173e2d";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-
-    // Calculate the center of the canvas.
-    const centerX = canvas.width / 2;
-    const centerY = canvas.height / 2;
-
-    const message = "Bonsai Polariscope - Game Initialized!";
-    const maximumWidth = canvas.width * 0.85;
-    let fontSize = 20;
-
-    // Reduce the font size until the complete message fits horizontally.
-    do {
-        context.font = `bold ${fontSize}px Georgia, serif`;
-        fontSize -= 1;
-    } while (
-        context.measureText(message).width > maximumWidth &&
-        fontSize >= 10
-    );
-
-    context.fillText(message, centerX, centerY);
+    // Draw a darker green ground along the bottom.
+    context.fillStyle = "#567d46";
+    context.fillRect(0, 360, canvas.width, canvas.height - 360);
 }
 
 // Run initialization when this JavaScript file loads.
