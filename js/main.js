@@ -304,6 +304,60 @@ function initializeGame() {
     drawPlant(690, 500, 48, "#608b50");
     drawPlant(900, 510, 40, "#819d65");
 
+    // Draw a small garden adventurer standing on the starting wooden platform.
+    function drawPlayer(centerX, platformTopY) {
+        context.save();
+
+        // Soft shadow beneath the character.
+        context.fillStyle = "rgba(40, 48, 34, 0.28)";
+        context.beginPath();
+        context.ellipse(centerX, platformTopY + 3, 18, 5, 0, 0, Math.PI * 2);
+        context.fill();
+
+        // Brown boots keep the character grounded on the wooden platform.
+        context.fillStyle = "#5a4434";
+        context.fillRect(centerX - 11, platformTopY - 10, 8, 10);
+        context.fillRect(centerX + 3, platformTopY - 10, 8, 10);
+
+        // Green tunic gives the explorer a bonsai-garden colour theme.
+        context.fillStyle = "#557a48";
+        context.beginPath();
+        context.moveTo(centerX - 13, platformTopY - 38);
+        context.lineTo(centerX + 13, platformTopY - 38);
+        context.lineTo(centerX + 16, platformTopY - 12);
+        context.lineTo(centerX - 16, platformTopY - 12);
+        context.closePath();
+        context.fill();
+
+        // Warm-brown belt across the tunic.
+        context.fillStyle = "#806044";
+        context.fillRect(centerX - 15, platformTopY - 20, 30, 5);
+
+        // Small round head and simple face.
+        context.fillStyle = "#d7b58c";
+        context.beginPath();
+        context.arc(centerX, platformTopY - 50, 11, 0, Math.PI * 2);
+        context.fill();
+
+        context.fillStyle = "#2f392f";
+        context.beginPath();
+        context.arc(centerX - 4, platformTopY - 52, 1.2, 0, Math.PI * 2);
+        context.arc(centerX + 4, platformTopY - 52, 1.2, 0, Math.PI * 2);
+        context.fill();
+
+        // Wide leaf-green hat suited to a miniature garden explorer.
+        context.fillStyle = "#47765a";
+        context.beginPath();
+        context.ellipse(centerX, platformTopY - 61, 18, 5, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillRect(centerX - 8, platformTopY - 70, 16, 10);
+
+        context.restore();
+    }
+
+    // Start the player on the wooden platform before gameplay is added.
+    drawPlayer(620, 280);
+
     // Draw a few small leaves that float gently through the garden.
     function drawMovingLeaves(time) {
         const seconds = time / 1000;
