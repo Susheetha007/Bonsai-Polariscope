@@ -17,10 +17,12 @@ function initializeGame() {
 
     // The starting wooden platform and player position.
     const woodenPlatforms = [
-        { left: 560, top: 280, right: 750 }
+        { left: 390, top: 352, right: 570 },
+        { left: 560, top: 280, right: 750 },
+        { left: 730, top: 205, right: 900 }
     ];
-    let playerX = 620;
-    const playerStartingPlatformTop = 280;
+    let playerX = 480;
+    const playerStartingPlatformTop = 352;
     let playerY = playerStartingPlatformTop;
     let playerVerticalVelocity = 0;
     let playerIsGrounded = true;
@@ -41,8 +43,11 @@ function initializeGame() {
     let mouseFilterRotation = false;
     let previousMouseX = 0;
     let previousMouseY = 0;
-    let adventureLevel = 2;
-    const branchBridgePaths = [
+    let adventureLevel = 1;
+    const levelOneBridgePaths = [
+        { startX: 565, startY: 352, endX: 790, endY: 205 }
+    ];
+    const levelTwoBridgePaths = [
         { startX: 565, startY: 352, endX: 640, endY: 280 },
         { startX: 745, startY: 280, endX: 790, endY: 205 }
     ];
@@ -50,6 +55,12 @@ function initializeGame() {
         { phase: 0.10, speed: 0.00032, amplitude: 5 },
         { phase: 0.58, speed: 0.00026, amplitude: 4 }
     ];
+
+    function getActiveBridgePaths() {
+        return adventureLevel === 2
+            ? levelTwoBridgePaths
+            : levelOneBridgePaths;
+    }
 
     function normalizeAngle(angle) {
         return ((angle % 360) + 360) % 360;
@@ -488,60 +499,63 @@ function initializeGame() {
             context.restore();
         }
 
-        // Draw clearly visible color barriers that cycle red -> amber -> cyan.
-        const bridgeLength = Math.hypot(endX - startX, endY - startY);
-        const bridgeAngle = Math.atan2(endY - startY, endX - startX);
-        const cycleDuration = 2400;
-        const cyclePosition = (time % cycleDuration) / cycleDuration;
-        const barrierColors = [
-            { fill: "#ef3f45", glow: "rgba(239, 63, 69, 0.55)" },
-            { fill: "#f2b84b", glow: "rgba(242, 184, 75, 0.55)" },
-            { fill: "#4bcbd6", glow: "rgba(75, 203, 214, 0.55)" }
-        ];
-        const cycleIndex = Math.floor((time % cycleDuration) / (cycleDuration / 3));
-        const movingPosition = (cyclePosition * (bridgeLength + 32) - 16);
+        // Level 2 may reuse the moving color barriers. Level 1 keeps the route
+        // calm and free of moving obstacles.
+        if (adventureLevel === 2) {
+            const bridgeLength = Math.hypot(endX - startX, endY - startY);
+            const bridgeAngle = Math.atan2(endY - startY, endX - startX);
+            const cycleDuration = 2400;
+            const cyclePosition = (time % cycleDuration) / cycleDuration;
+            const barrierColors = [
+                { fill: "#ef3f45", glow: "rgba(239, 63, 69, 0.55)" },
+                { fill: "#f2b84b", glow: "rgba(242, 184, 75, 0.55)" },
+                { fill: "#4bcbd6", glow: "rgba(75, 203, 214, 0.55)" }
+            ];
+            const cycleIndex = Math.floor((time % cycleDuration) / (cycleDuration / 3));
+            const movingPosition = (cyclePosition * (bridgeLength + 32) - 16);
 
-        context.save();
-        context.translate(startX, startY);
-        context.rotate(bridgeAngle);
-        context.beginPath();
-        context.rect(0, -bridgeWidth / 2, bridgeLength, bridgeWidth);
-        context.clip();
+            context.save();
+            context.translate(startX, startY);
+            context.rotate(bridgeAngle);
+            context.beginPath();
+            context.rect(0, -bridgeWidth / 2, bridgeLength, bridgeWidth);
+            context.clip();
 
-        const barriers = [
-            { position: movingPosition, colorIndex: cycleIndex },
-            { position: movingPosition - bridgeLength * 0.5, colorIndex: (cycleIndex + 1) % 3 },
-            { position: movingPosition - bridgeLength, colorIndex: (cycleIndex + 2) % 3 }
-        ];
+            const barriers = [
+                { position: movingPosition, colorIndex: cycleIndex },
+                { position: movingPosition - bridgeLength * 0.5, colorIndex: (cycleIndex + 1) % 3 },
+                { position: movingPosition - bridgeLength, colorIndex: (cycleIndex + 2) % 3 }
+            ];
 
-        for (const barrier of barriers) {
-            if (barrier.position < -12 || barrier.position > bridgeLength + 12) {
-                continue;
+            for (const barrier of barriers) {
+                if (barrier.position < -12 || barrier.position > bridgeLength + 12) {
+                    continue;
+                }
+
+                const barrierColor = barrierColors[barrier.colorIndex];
+                context.save();
+                context.shadowColor = barrierColor.glow;
+                context.shadowBlur = 8;
+                context.fillStyle = barrierColor.fill;
+                context.beginPath();
+                context.moveTo(barrier.position - 7, -bridgeWidth * 0.72);
+                context.lineTo(barrier.position + 7, -bridgeWidth * 0.72);
+                context.lineTo(barrier.position + 4, bridgeWidth * 0.72);
+                context.lineTo(barrier.position - 4, bridgeWidth * 0.72);
+                context.closePath();
+                context.fill();
+                context.restore();
+
+                context.strokeStyle = "rgba(255, 255, 255, 0.88)";
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.moveTo(barrier.position, -bridgeWidth * 0.58);
+                context.lineTo(barrier.position, bridgeWidth * 0.58);
+                context.stroke();
             }
 
-            const barrierColor = barrierColors[barrier.colorIndex];
-            context.save();
-            context.shadowColor = barrierColor.glow;
-            context.shadowBlur = 8;
-            context.fillStyle = barrierColor.fill;
-            context.beginPath();
-            context.moveTo(barrier.position - 7, -bridgeWidth * 0.72);
-            context.lineTo(barrier.position + 7, -bridgeWidth * 0.72);
-            context.lineTo(barrier.position + 4, bridgeWidth * 0.72);
-            context.lineTo(barrier.position - 4, bridgeWidth * 0.72);
-            context.closePath();
-            context.fill();
             context.restore();
-
-            context.strokeStyle = "rgba(255, 255, 255, 0.88)";
-            context.lineWidth = 1.5;
-            context.beginPath();
-            context.moveTo(barrier.position, -bridgeWidth * 0.58);
-            context.lineTo(barrier.position, bridgeWidth * 0.58);
-            context.stroke();
         }
-
-        context.restore();
 
         // Smooth, reusable branch-knots move only when Level 2 is active.
         if (adventureLevel === 2) {
@@ -588,8 +602,8 @@ function initializeGame() {
         context.restore();
     }
 
-    // Connect the three existing platforms with two glass bridges.
-    for (const bridge of branchBridgePaths) {
+    // Level 1 uses one clear main bridge; Level 2 may use its two-part route.
+    for (const bridge of getActiveBridgePaths()) {
         drawGlassBridge(
             bridge.startX,
             bridge.startY,
@@ -678,8 +692,45 @@ function initializeGame() {
     }
 
     filterPositions.length = 0;
-    drawCanopyFilterArray(565, 352, 640, 280);
-    drawCanopyFilterArray(745, 280, 790, 205);
+    for (const bridge of getActiveBridgePaths()) {
+        drawCanopyFilterArray(
+            bridge.startX,
+            bridge.startY,
+            bridge.endX,
+            bridge.endY
+        );
+    }
+
+    // A quiet in-world guide identifies the safe Level 1 route.
+    if (adventureLevel === 1) {
+        context.save();
+        context.strokeStyle = "rgba(238, 255, 231, 0.88)";
+        context.fillStyle = "rgba(238, 255, 231, 0.96)";
+        context.lineWidth = 2;
+        context.setLineDash([7, 8]);
+        context.beginPath();
+        context.moveTo(600, 326);
+        context.quadraticCurveTo(675, 280, 760, 222);
+        context.stroke();
+        context.setLineDash([]);
+
+        for (const marker of [
+            { x: 625, y: 306 },
+            { x: 680, y: 264 },
+            { x: 735, y: 225 }
+        ]) {
+            context.beginPath();
+            context.arc(marker.x, marker.y, 4.5, 0, Math.PI * 2);
+            context.fill();
+        }
+
+        context.translate(715, 185);
+        context.fillStyle = "#173e2d";
+        context.font = "bold 12px Georgia";
+        context.textAlign = "center";
+        context.fillText("ALIGN 45 deg", 0, 0);
+        context.restore();
+    }
 
     // Compact cross-filter dial: mouse drag/wheel or Q/E rotate the filters.
     function drawCrossFilterDial() {
@@ -885,7 +936,7 @@ function initializeGame() {
 
         // Moving branch-knots are active in Level 2 and reset the player on impact.
         if (adventureLevel === 2) {
-            for (const bridge of branchBridgePaths) {
+            for (const bridge of getActiveBridgePaths()) {
                 const knots = getBranchKnotPositions(
                     bridge.startX,
                     bridge.startY,
