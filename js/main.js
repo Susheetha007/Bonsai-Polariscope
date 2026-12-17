@@ -15,6 +15,9 @@ function initializeGame() {
     canvas.width = 960;
     canvas.height = 540;
 
+    // Redraw the garden scene for each animation frame.
+    function drawGarden(time) {
+
     // Draw a soft green sky across the top of the garden.
     context.fillStyle = "#b8cf9f";
     context.fillRect(0, 0, canvas.width, 360);
@@ -300,6 +303,44 @@ function initializeGame() {
     drawPlant(355, 478, 36, "#7fa268");
     drawPlant(690, 500, 48, "#608b50");
     drawPlant(900, 510, 40, "#819d65");
+
+    // Draw a few small leaves that float gently through the garden.
+    function drawMovingLeaves(time) {
+        const seconds = time / 1000;
+        const leaves = [
+            { x: 170, y: 82, size: 7, speed: 0.9, color: "#6f9f62" },
+            { x: 330, y: 145, size: 8, speed: 1.2, color: "#84a96d" },
+            { x: 470, y: 105, size: 6, speed: 0.7, color: "#557f48" },
+            { x: 610, y: 170, size: 7, speed: 1.0, color: "#729858" },
+            { x: 800, y: 95, size: 6, speed: 0.8, color: "#90ad78" }
+        ];
+
+        for (const leaf of leaves) {
+            const wave = Math.sin(seconds * leaf.speed) * 12;
+            const lift = Math.cos(seconds * leaf.speed * 0.7) * 5;
+
+            context.save();
+            context.translate(leaf.x + wave, leaf.y + lift);
+            context.rotate(Math.sin(seconds * leaf.speed) * 0.35);
+            context.fillStyle = leaf.color;
+            context.beginPath();
+            context.ellipse(0, 0, leaf.size, leaf.size * 0.55, 0.35, 0, Math.PI * 2);
+            context.fill();
+            context.restore();
+        }
+    }
+
+    drawMovingLeaves(time);
+    }
+
+    // Keep redrawing the full garden smoothly on every browser frame.
+    function animateGarden(time) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        drawGarden(time);
+        requestAnimationFrame(animateGarden);
+    }
+
+    requestAnimationFrame(animateGarden);
 }
 
 // Run initialization when this JavaScript file loads.
