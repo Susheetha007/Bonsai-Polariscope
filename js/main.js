@@ -30,11 +30,56 @@ function initializeGame() {
     const pressedKeys = {};
     let previousTime = 0;
 
+    // All yellow cross-filters share one rotation angle.
+    // The bridge stress pattern becomes visible when they align at 45 degrees.
+    const crossFilters = {
+        angle: 0,
+        targetAngle: 45,
+        tolerance: 10
+    };
+    const filterPositions = [];
+    let mouseFilterRotation = false;
+    let previousMouseX = 0;
+    let previousMouseY = 0;
+
+    function normalizeAngle(angle) {
+        return ((angle % 360) + 360) % 360;
+    }
+
+    function getCrossFilterAlignment() {
+        const angle = normalizeAngle(crossFilters.angle);
+        const directDistance = Math.abs(angle - crossFilters.targetAngle);
+        const distance = Math.min(directDistance, 360 - directDistance);
+        return distance <= crossFilters.tolerance;
+    }
+
+    function rotateCrossFilters(angleChange) {
+        crossFilters.angle = normalizeAngle(crossFilters.angle + angleChange);
+    }
+
+    // Keep a small public interface for the two-level adventure state.
+    window.bonsaiPolariscope = {
+        getFilterAngle: () => normalizeAngle(crossFilters.angle),
+        setFilterAngle: (angle) => {
+            crossFilters.angle = normalizeAngle(Number(angle) || 0);
+        },
+        rotateFilters: rotateCrossFilters,
+        isAligned: getCrossFilterAlignment
+    };
+
     // Listen for movement and jump keys without allowing page scrolling.
     window.addEventListener("keydown", (event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
             pressedKeys[event.key] = true;
+        }
+        if (event.code === "KeyQ" || (event.key && event.key.toLowerCase() === "q")) {
+            event.preventDefault();
+            rotateCrossFilters(-5);
+        }
+        if (event.code === "KeyE" || (event.key && event.key.toLowerCase() === "e")) {
+            event.preventDefault();
+            rotateCrossFilters(5);
         }
         if (event.code === "Space" || event.key === " ") {
             event.preventDefault();
@@ -51,6 +96,69 @@ function initializeGame() {
             pressedKeys[event.key] = false;
         }
     });
+
+    function getCanvasPointerPosition(event) {
+        const bounds = canvas.getBoundingClientRect();
+        return {
+            x: (event.clientX - bounds.left) * (canvas.width / bounds.width),
+            y: (event.clientY - bounds.top) * (canvas.height / bounds.height)
+        };
+    }
+
+    // Dragging starting over either cross-filter array rotates all filters.
+    canvas.addEventListener("pointerdown", (event) => {
+        const pointer = getCanvasPointerPosition(event);
+        let clickedFilter = false;
+
+        for (let index = filterPositions.length - 1; index >= 0; index--) {
+            const filter = filterPositions[index];
+            const distance = Math.hypot(
+                pointer.x - filter.x,
+                pointer.y - filter.y
+            );
+            if (distance <= filter.radius + 6) {
+                clickedFilter = true;
+                break;
+            }
+        }
+
+        if (clickedFilter) {
+            mouseFilterRotation = true;
+            previousMouseX = event.clientX;
+            previousMouseY = event.clientY;
+            canvas.setPointerCapture(event.pointerId);
+        }
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+        if (!mouseFilterRotation) {
+            return;
+        }
+        const horizontalMovement = event.clientX - previousMouseX;
+        const verticalMovement = event.clientY - previousMouseY;
+        const mouseMovement = horizontalMovement - verticalMovement;
+        if (mouseMovement !== 0) {
+            rotateCrossFilters(mouseMovement * 0.5);
+            previousMouseX = event.clientX;
+            previousMouseY = event.clientY;
+        }
+    });
+
+    canvas.addEventListener("pointerup", (event) => {
+        mouseFilterRotation = false;
+        if (canvas.hasPointerCapture(event.pointerId)) {
+            canvas.releasePointerCapture(event.pointerId);
+        }
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+        mouseFilterRotation = false;
+    });
+
+    canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        rotateCrossFilters(event.deltaY < 0 ? 5 : -5);
+    }, { passive: false });
 
     // Redraw the garden scene for each animation frame.
     function drawGarden(time) {
@@ -278,12 +386,179 @@ function initializeGame() {
         context.lineTo(endX, endY - bridgeWidth / 2 + 4);
         context.stroke();
 
+        // When the cross-filters align, draw birefringence-like stress lines
+        // inside the transparent bridge surface.
+        if (getCrossFilterAlignment()) {
+            const bridgeLength = Math.hypot(endX - startX, endY - startY);
+            const bridgeAngle = Math.atan2(endY - startY, endX - startX);
+
+            context.translate(startX, startY);
+            context.rotate(bridgeAngle);
+            context.strokeStyle = "rgba(86, 78, 58, 0.82)";
+            context.lineWidth = 1.5;
+            context.beginPath();
+
+            for (let position = 10; position < bridgeLength; position += 16) {
+                context.moveTo(position - 7, -bridgeWidth * 0.42);
+                context.quadraticCurveTo(
+                    position,
+                    0,
+                    position + 7,
+                    bridgeWidth * 0.42
+                );
+            }
+
+            context.stroke();
+
+            context.strokeStyle = "rgba(238, 248, 224, 0.72)";
+            context.lineWidth = 1;
+            context.beginPath();
+            for (let position = 3; position < bridgeLength; position += 20) {
+                context.moveTo(position, bridgeWidth * 0.38);
+                context.quadraticCurveTo(
+                    position + 5,
+                    0,
+                    position,
+                    -bridgeWidth * 0.38
+                );
+            }
+            context.stroke();
+        }
+
         context.restore();
     }
 
     // Connect the three existing platforms with two glass bridges.
     drawGlassBridge(565, 352, 640, 280, 16);
     drawGlassBridge(745, 280, 790, 205, 16);
+
+    // Draw rotating canopy-pruning cross-filter arrays above the bridges.
+    // These are visual inspection elements and do not alter bridge or platform
+    // collision boundaries.
+    function drawCanopyFilterArray(startX, startY, endX, endY) {
+        context.save();
+
+        const bridgeLength = Math.hypot(endX - startX, endY - startY);
+        const normalX = (endY - startY) / bridgeLength;
+        const normalY = -(endX - startX) / bridgeLength;
+        const positions = [0.20, 0.50, 0.80];
+
+        for (let index = 0; index < positions.length; index++) {
+            const position = positions[index];
+            const centerX = startX + (endX - startX) * position +
+                normalX * 34;
+            const centerY = startY + (endY - startY) * position +
+                normalY * 34;
+            const radius = index === 1 ? 12 : 10;
+
+            context.save();
+            context.translate(centerX, centerY);
+            const filterAngle = normalizeAngle(crossFilters.angle);
+            context.rotate(filterAngle * Math.PI / 180);
+
+            filterPositions.push({
+                x: centerX,
+                y: centerY,
+                radius
+            });
+
+            context.fillStyle = getCrossFilterAlignment()
+                ? "rgba(255, 225, 94, 0.92)"
+                : "rgba(224, 190, 64, 0.78)";
+            context.beginPath();
+            context.arc(0, 0, radius, 0, Math.PI * 2);
+            context.fill();
+
+            context.strokeStyle = getCrossFilterAlignment() ? "#ffdc55" : "#e0b52f";
+            context.lineWidth = 2;
+            context.beginPath();
+            context.arc(0, 0, radius, 0, Math.PI * 2);
+            context.moveTo(-radius + 2, 0);
+            context.lineTo(radius - 2, 0);
+            context.moveTo(0, -radius + 2);
+            context.lineTo(0, radius - 2);
+            context.stroke();
+
+            context.strokeStyle = "rgba(57, 88, 74, 0.82)";
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.moveTo(-radius * 0.55, -radius * 0.55);
+            context.lineTo(radius * 0.55, radius * 0.55);
+            context.moveTo(radius * 0.55, -radius * 0.55);
+            context.lineTo(-radius * 0.55, radius * 0.55);
+            context.stroke();
+
+            // A short arrow makes the shared rotation direction easy to see.
+            context.strokeStyle = "#fff7c2";
+            context.fillStyle = "#fff7c2";
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.moveTo(0, 0);
+            context.lineTo(radius * 0.72, 0);
+            context.stroke();
+            context.beginPath();
+            context.moveTo(radius * 0.72, 0);
+            context.lineTo(radius * 0.45, -3.5);
+            context.lineTo(radius * 0.45, 3.5);
+            context.closePath();
+            context.fill();
+
+            context.restore();
+        }
+
+        context.restore();
+    }
+
+    filterPositions.length = 0;
+    drawCanopyFilterArray(565, 352, 640, 280);
+    drawCanopyFilterArray(745, 280, 790, 205);
+
+    // Compact cross-filter dial: mouse drag/wheel or Q/E rotate the filters.
+    function drawCrossFilterDial() {
+        context.save();
+        context.translate(884, 72);
+
+        context.fillStyle = "rgba(236, 240, 216, 0.82)";
+        context.beginPath();
+        context.arc(0, 0, 28, 0, Math.PI * 2);
+        context.fill();
+
+        context.strokeStyle = getCrossFilterAlignment() ? "#f2d35c" : "#526b57";
+        context.lineWidth = 3;
+        context.beginPath();
+        context.arc(0, 0, 28, 0, Math.PI * 2);
+        context.stroke();
+
+        context.save();
+        const dialAngle = normalizeAngle(crossFilters.angle);
+        context.rotate(dialAngle * Math.PI / 180);
+        context.strokeStyle = "#e0b52f";
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(-20, 0);
+        context.lineTo(20, 0);
+        context.moveTo(0, -20);
+        context.lineTo(0, 20);
+        context.stroke();
+
+        context.fillStyle = "#fff7c2";
+        context.beginPath();
+        context.moveTo(20, 0);
+        context.lineTo(13, -4);
+        context.lineTo(13, 4);
+        context.closePath();
+        context.fill();
+        context.restore();
+
+        context.fillStyle = "#173e2d";
+        context.font = "bold 12px Georgia";
+        context.textAlign = "center";
+        context.fillText(`${Math.round(dialAngle)} deg`, 0, 43);
+
+        context.restore();
+    }
+
+    drawCrossFilterDial();
 
     // Draw a small patch of pointed grass blades.
     function drawGrassPatch(centerX, groundY, bladeCount, width, height) {
