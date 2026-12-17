@@ -16,9 +16,14 @@ function initializeGame() {
     canvas.height = 540;
 
     // The starting wooden platform and player position.
-    const woodenPlatforms = [
+    const levelOnePlatforms = [
         { left: 390, top: 352, right: 570 },
         { left: 560, top: 280, right: 750 },
+        { left: 730, top: 205, right: 900 }
+    ];
+    const levelTwoPlatforms = [
+        { left: 310, top: 352, right: 520 },
+        { left: 530, top: 280, right: 720 },
         { left: 730, top: 205, right: 900 }
     ];
     let playerX = 480;
@@ -44,12 +49,15 @@ function initializeGame() {
     let previousMouseX = 0;
     let previousMouseY = 0;
     let adventureLevel = 1;
+    let levelOneSafeCrossingStarted = false;
+    let levelOneCompleted = false;
+    let levelTwoCompleted = false;
     const levelOneBridgePaths = [
         { startX: 565, startY: 352, endX: 790, endY: 205 }
     ];
     const levelTwoBridgePaths = [
-        { startX: 565, startY: 352, endX: 640, endY: 280 },
-        { startX: 745, startY: 280, endX: 790, endY: 205 }
+        { startX: 505, startY: 352, endX: 600, endY: 280 },
+        { startX: 690, startY: 280, endX: 770, endY: 205 }
     ];
     const branchKnotSettings = [
         { phase: 0.10, speed: 0.00032, amplitude: 5 },
@@ -62,6 +70,12 @@ function initializeGame() {
             : levelOneBridgePaths;
     }
 
+    function getActivePlatforms() {
+        return adventureLevel === 2
+            ? levelTwoPlatforms
+            : levelOnePlatforms;
+    }
+
     function normalizeAngle(angle) {
         return ((angle % 360) + 360) % 360;
     }
@@ -71,6 +85,42 @@ function initializeGame() {
         const directDistance = Math.abs(angle - crossFilters.targetAngle);
         const distance = Math.min(directDistance, 360 - directDistance);
         return distance <= crossFilters.tolerance;
+    }
+
+    function isPlayerOnLevelOneSafeBridge() {
+        if (adventureLevel !== 1 || !getCrossFilterAlignment()) {
+            return false;
+        }
+
+        const bridge = levelOneBridgePaths[0];
+        const startX = bridge.startX;
+        const startY = bridge.startY;
+        const deltaX = bridge.endX - startX;
+        const deltaY = bridge.endY - startY;
+        const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY;
+        const playerYForBridge = playerY;
+        const projection = (
+            (playerX - startX) * deltaX +
+            (playerYForBridge - startY) * deltaY
+        ) / segmentLengthSquared;
+        const closestX = startX + deltaX * projection;
+        const closestY = startY + deltaY * projection;
+        const distanceFromBridge = Math.hypot(
+            playerX - closestX,
+            playerYForBridge - closestY
+        );
+
+        return projection >= 0.12 &&
+            projection <= 0.88 &&
+            distanceFromBridge <= 38;
+    }
+
+    function isPlayerOnLevelOneDestination() {
+        return adventureLevel === 1 &&
+            playerY === 205 &&
+            playerX >= 730 &&
+            playerX <= 900 &&
+            playerIsGrounded;
     }
 
     function getFilterRotationHint() {
@@ -116,6 +166,43 @@ function initializeGame() {
         });
     }
 
+    function getLevelTwoBarrierPositions(startX, startY, endX, endY, time) {
+        const bridgeLength = Math.hypot(endX - startX, endY - startY);
+        const directionX = (endX - startX) / bridgeLength;
+        const directionY = (endY - startY) / bridgeLength;
+        const normalX = -directionY;
+        const normalY = directionX;
+        const cycleDuration = 2400;
+        const cyclePosition = (time % cycleDuration) / cycleDuration;
+        const cycleIndex = Math.floor((time % cycleDuration) /
+            (cycleDuration / 3));
+        const movingPosition = cyclePosition * (bridgeLength + 32) - 16;
+        const positions = [
+            { position: movingPosition, colorIndex: cycleIndex },
+            {
+                position: movingPosition - bridgeLength * 0.5,
+                colorIndex: (cycleIndex + 1) % 3
+            },
+            {
+                position: movingPosition - bridgeLength,
+                colorIndex: (cycleIndex + 2) % 3
+            }
+        ];
+
+        return positions
+            .filter((barrier) =>
+                barrier.position >= -12 &&
+                barrier.position <= bridgeLength + 12
+            )
+            .map((barrier) => ({
+                x: startX + directionX * barrier.position +
+                    normalX * 0,
+                y: startY + directionY * barrier.position +
+                    normalY * 0,
+                colorIndex: barrier.colorIndex
+            }));
+    }
+
     // Keep a small public interface for the two-level adventure state.
     window.bonsaiPolariscope = {
         getFilterAngle: () => normalizeAngle(crossFilters.angle),
@@ -126,13 +213,32 @@ function initializeGame() {
         isAligned: getCrossFilterAlignment,
         setLevel: (level) => {
             adventureLevel = Number(level) === 2 ? 2 : 1;
+            crossFilters.angle = 0;
+            playerX = adventureLevel === 2 ? 410 : 480;
+            playerY = adventureLevel === 2 ? 352 : 352;
+            playerVerticalVelocity = 0;
+            playerIsGrounded = true;
+            if (adventureLevel === 1) {
+                levelOneSafeCrossingStarted = false;
+                levelOneCompleted = false;
+            } else {
+                levelTwoCompleted = false;
+            }
         },
         getLevel: () => adventureLevel,
+        isLevelOneCompleted: () => levelOneCompleted,
+        isLevelTwoCompleted: () => levelTwoCompleted,
         areBranchKnotsActive: () => adventureLevel === 2
     };
 
     // Listen for movement and jump keys without allowing page scrolling.
     window.addEventListener("keydown", (event) => {
+        if (event.code === "Digit1" || event.code === "Digit2") {
+            event.preventDefault();
+            window.bonsaiPolariscope.setLevel(
+                event.code === "Digit2" ? 2 : 1
+            );
+        }
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
             pressedKeys[event.key] = true;
@@ -608,10 +714,25 @@ function initializeGame() {
         context.restore();
     }
 
-    // Three platforms at different heights give future jumping paths.
-    drawStonePlatform(390, 352, 180, 30);
-    drawWoodPlatform(560, 280, 190, 26);
-    drawStonePlatform(730, 205, 170, 30);
+    // Level-specific platform nodes keep both stages playable on the same canvas.
+    if (adventureLevel === 1) {
+        drawStonePlatform(390, 352, 180, 30);
+        drawWoodPlatform(560, 280, 190, 26);
+        drawStonePlatform(730, 205, 170, 30);
+    } else {
+        drawStonePlatform(310, 352, 210, 30);
+        drawWoodPlatform(530, 280, 190, 26);
+        drawStonePlatform(730, 205, 170, 30);
+
+        context.save();
+        context.fillStyle = "rgba(61, 73, 56, 0.72)";
+        context.font = "bold 11px Georgia";
+        context.textAlign = "center";
+        context.fillText("NODE 1", 415, 344);
+        context.fillText("NODE 2", 625, 272);
+        context.fillText("DESTINATION", 815, 197);
+        context.restore();
+    }
 
     // Draw one transparent glass bridge between two platforms.
     function drawGlassBridge(startX, startY, endX, endY, bridgeWidth, time) {
@@ -689,6 +810,32 @@ function initializeGame() {
                 );
             }
             context.stroke();
+
+            if (adventureLevel === 2) {
+                context.strokeStyle = "#d7f6ef";
+                context.globalAlpha = 0.82;
+                context.lineWidth = 1.5;
+                context.beginPath();
+                for (let position = 0; position < bridgeLength; position += 18) {
+                    context.moveTo(position, -bridgeWidth * 0.48);
+                    context.quadraticCurveTo(
+                        position + bridgeWidth,
+                        0,
+                        position,
+                        bridgeWidth * 0.48
+                    );
+                }
+                context.stroke();
+
+                context.strokeStyle = "#6ba6dd";
+                context.globalAlpha = 0.72;
+                context.lineWidth = 2;
+                context.beginPath();
+                for (let radius = 8; radius < bridgeLength * 0.7; radius += 16) {
+                    context.arc(bridgeLength * 0.5, 0, radius, 0.35, Math.PI - 0.35);
+                }
+                context.stroke();
+            }
 
             context.strokeStyle = "#b9efff";
             context.globalAlpha = 0.9;
@@ -938,7 +1085,42 @@ function initializeGame() {
         context.fillStyle = "#173e2d";
         context.font = "bold 12px Georgia";
         context.textAlign = "center";
-        context.fillText(aligned ? "SAFE ROUTE" : "ALIGN 45 deg", 0, 0);
+        context.fillText(
+            levelOneCompleted
+                ? "LEVEL 1 COMPLETED"
+                : aligned
+                    ? "SAFE ROUTE"
+                    : "ALIGN 45 deg",
+            0,
+            0
+        );
+        context.restore();
+    }
+
+    if (adventureLevel === 2) {
+        context.save();
+        const aligned = getCrossFilterAlignment();
+        context.strokeStyle = aligned
+            ? "rgba(137, 229, 226, 0.96)"
+            : "rgba(238, 255, 231, 0.72)";
+        context.lineWidth = 2;
+        context.setLineDash([5, 7]);
+        context.beginPath();
+        context.moveTo(505, 346);
+        context.quadraticCurveTo(555, 320, 600, 280);
+        context.quadraticCurveTo(650, 240, 770, 205);
+        context.stroke();
+        context.setLineDash([]);
+        context.fillStyle = aligned ? "#91ded1" : "#edf2dc";
+        for (const marker of [
+            { x: 555, y: 318 },
+            { x: 625, y: 268 },
+            { x: 705, y: 235 }
+        ]) {
+            context.beginPath();
+            context.arc(marker.x, marker.y, 4, 0, Math.PI * 2);
+            context.fill();
+        }
         context.restore();
     }
 
@@ -963,7 +1145,9 @@ function initializeGame() {
         context.font = "12px Georgia";
         context.fillStyle = "#3f5c49";
         context.fillText(
-            aligned
+            levelOneCompleted
+                ? "Level 1 Completed"
+                : aligned
                 ? "Hidden stress lines revealed"
                 : "Rotate cross-filters to reveal the safe line",
             14,
@@ -980,15 +1164,80 @@ function initializeGame() {
         const progress = Math.max(0, Math.min(1,
             1 - angleFromTarget / crossFilters.targetAngle
         ));
-        context.fillStyle = aligned ? "#48a69d" : "#d2b64f";
-        context.fillRect(14, 50, 250 * progress, 8);
+        context.fillStyle = levelOneCompleted
+            ? "#48a69d"
+            : aligned
+                ? "#48a69d"
+                : "#d2b64f";
+        context.fillRect(
+            14,
+            50,
+            levelOneCompleted ? 250 : 250 * progress,
+            8
+        );
 
         context.font = "bold 11px Georgia";
-        context.fillStyle = aligned ? "#26766f" : "#526b57";
+        context.fillStyle = levelOneCompleted
+            ? "#26766f"
+            : aligned
+                ? "#26766f"
+                : "#526b57";
+        context.fillText(
+            levelOneCompleted
+                ? "Level 1 Completed"
+                : `${Math.round(dialAngle)}°  /  45°  •  ${getFilterRotationHint()}`,
+            14,
+            73
+        );
+        context.restore();
+    }
+
+    if (adventureLevel === 2) {
+        context.save();
+        context.translate(18, 18);
+        context.fillStyle = "rgba(30, 66, 49, 0.92)";
+        context.fillRect(0, 0, 286, 94);
+        context.strokeStyle = "rgba(190, 224, 194, 0.78)";
+        context.lineWidth = 2;
+        context.strokeRect(1, 1, 284, 92);
+
+        context.fillStyle = "#edf2dc";
+        context.textAlign = "left";
+        context.font = "bold 13px Georgia";
+        context.fillText("LEVEL 2  •  ADVANCED TERRACE", 14, 20);
+
+        const aligned = getCrossFilterAlignment();
+        context.font = "12px Georgia";
+        context.fillStyle = aligned ? "#91ded1" : "#dce9ca";
+        context.fillText(
+            levelTwoCompleted
+                ? "Level 2 Completed"
+                : aligned
+                ? "Complex stress network revealed"
+                : "Align the cross-filters at 45°",
+            14,
+            40
+        );
+        context.fillText(
+            "Avoid branch knots; cross only on aligned nodes",
+            14,
+            58
+        );
+
+        context.fillStyle = "#a8b69b";
+        context.fillRect(14, 70, 258, 7);
+        const dialAngle = normalizeAngle(crossFilters.angle);
+        const angleDistance = Math.min(
+            Math.abs(dialAngle - 45),
+            360 - Math.abs(dialAngle - 45)
+        );
+        context.fillStyle = aligned ? "#72cfc1" : "#d7ad4c";
+        context.fillRect(14, 70, 258 * (1 - angleDistance / 45), 7);
+        context.font = "bold 11px Georgia";
         context.fillText(
             `${Math.round(dialAngle)}°  /  45°  •  ${getFilterRotationHint()}`,
             14,
-            73
+            88
         );
         context.restore();
     }
@@ -1195,6 +1444,10 @@ function initializeGame() {
         // Keep the player fully inside the canvas while it moves between platforms.
         playerX = Math.max(18, Math.min(canvas.width - 18, playerX));
 
+        if (isPlayerOnLevelOneSafeBridge()) {
+            levelOneSafeCrossingStarted = true;
+        }
+
         // Moving branch-knots are active in Level 2 and reset the player on impact.
         if (adventureLevel === 2) {
             for (const bridge of getActiveBridgePaths()) {
@@ -1214,11 +1467,40 @@ function initializeGame() {
                     );
 
                     if (collisionDistance < knot.radius + 14) {
-                        playerX = 620;
+                        playerX = 410;
                         playerY = playerStartingPlatformTop;
                         playerVerticalVelocity = 0;
                         playerIsGrounded = true;
                         break;
+                    }
+                }
+
+                if (getCrossFilterAlignment()) {
+                    const barriers = getLevelTwoBarrierPositions(
+                        bridge.startX,
+                        bridge.startY,
+                        bridge.endX,
+                        bridge.endY,
+                        time
+                    );
+
+                    for (const barrier of barriers) {
+                        if (barrier.colorIndex === 2) {
+                            continue;
+                        }
+                        const playerCenterY = playerY - 28;
+                        const collisionDistance = Math.hypot(
+                            playerX - barrier.x,
+                            playerCenterY - barrier.y
+                        );
+
+                        if (collisionDistance < 18) {
+                            playerX = 410;
+                            playerY = playerStartingPlatformTop;
+                            playerVerticalVelocity = 0;
+                            playerIsGrounded = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -1226,7 +1508,7 @@ function initializeGame() {
 
         // Stop treating a platform as support once the player walks off its top.
         if (playerIsGrounded) {
-            const isStillOnPlatform = woodenPlatforms.some((platform) =>
+            const isStillOnPlatform = getActivePlatforms().some((platform) =>
                 playerY === platform.top &&
                 playerX + 16 > platform.left &&
                 playerX - 16 < platform.right
@@ -1247,7 +1529,7 @@ function initializeGame() {
             if (playerVerticalVelocity >= 0) {
                 let landingTop = null;
 
-                for (const platform of woodenPlatforms) {
+                for (const platform of getActivePlatforms()) {
                     const overlapsPlatform =
                         playerX + 16 > platform.left &&
                         playerX - 16 < platform.right;
@@ -1270,9 +1552,24 @@ function initializeGame() {
             }
         }
 
+        if (levelOneSafeCrossingStarted &&
+            isPlayerOnLevelOneDestination() &&
+            getCrossFilterAlignment()) {
+            levelOneCompleted = true;
+        }
+
+        if (adventureLevel === 2 &&
+            playerY === 205 &&
+            playerX >= 730 &&
+            playerX <= 900 &&
+            playerIsGrounded &&
+            getCrossFilterAlignment()) {
+            levelTwoCompleted = true;
+        }
+
         // Recover from a missed platform back on the starting wooden platform.
         if (playerY > canvas.height + 70) {
-            playerX = adventureLevel === 1 ? 480 : 620;
+            playerX = adventureLevel === 1 ? 480 : 410;
             playerY = playerStartingPlatformTop;
             playerVerticalVelocity = 0;
             playerIsGrounded = true;
