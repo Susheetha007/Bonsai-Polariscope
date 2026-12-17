@@ -244,6 +244,62 @@ function initializeGame() {
     // Connect the three existing platforms with two glass bridges.
     drawGlassBridge(565, 352, 640, 280, 16);
     drawGlassBridge(745, 280, 790, 205, 16);
+
+    // Draw a small patch of pointed grass blades.
+    function drawGrassPatch(centerX, groundY, bladeCount, width, height) {
+        context.save();
+
+        for (let blade = 0; blade < bladeCount; blade++) {
+            const offset = (blade - (bladeCount - 1) / 2) * (width / bladeCount);
+            const bladeHeight = height * (0.75 + (blade % 3) * 0.12);
+
+            context.fillStyle = blade % 2 === 0 ? "#3f7545" : "#557f48";
+            context.beginPath();
+            context.moveTo(centerX + offset - 3, groundY);
+            context.quadraticCurveTo(
+                centerX + offset,
+                groundY - bladeHeight,
+                centerX + offset + 5,
+                groundY
+            );
+            context.closePath();
+            context.fill();
+        }
+
+        context.restore();
+    }
+
+    // Draw a decorative plant with round leaves and a natural stem.
+    function drawPlant(centerX, groundY, height, color) {
+        context.save();
+
+        context.strokeStyle = "#557846";
+        context.lineWidth = 4;
+        context.beginPath();
+        context.moveTo(centerX, groundY);
+        context.quadraticCurveTo(centerX - 4, groundY - height * 0.55, centerX, groundY - height);
+        context.stroke();
+
+        context.fillStyle = color;
+        context.beginPath();
+        context.ellipse(centerX - 12, groundY - height * 0.48, 11, 6, -0.55, 0, Math.PI * 2);
+        context.ellipse(centerX + 12, groundY - height * 0.62, 12, 7, 0.55, 0, Math.PI * 2);
+        context.ellipse(centerX - 8, groundY - height * 0.78, 9, 5, -0.75, 0, Math.PI * 2);
+        context.fill();
+
+        context.restore();
+    }
+
+    // Add several grass and plant clusters around the open garden ground.
+    drawGrassPatch(70, 510, 7, 42, 34);
+    drawGrassPatch(330, 500, 6, 38, 30);
+    drawGrassPatch(615, 510, 8, 50, 36);
+    drawGrassPatch(925, 470, 7, 44, 32);
+
+    drawPlant(105, 490, 42, "#6a9655");
+    drawPlant(355, 478, 36, "#7fa268");
+    drawPlant(690, 500, 48, "#608b50");
+    drawPlant(900, 510, 40, "#819d65");
 }
 
 // Run initialization when this JavaScript file loads.
