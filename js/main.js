@@ -35,7 +35,7 @@ function initializeGame() {
     const crossFilters = {
         angle: 0,
         targetAngle: 45,
-        tolerance: 10
+        tolerance: 2.5
     };
     const filterPositions = [];
     let mouseFilterRotation = false;
@@ -386,43 +386,62 @@ function initializeGame() {
         context.lineTo(endX, endY - bridgeWidth / 2 + 4);
         context.stroke();
 
-        // When the cross-filters align, draw birefringence-like stress lines
-        // inside the transparent bridge surface.
+        // When all cross-filters align at 45 degrees, reveal the hidden blue
+        // birefringence pattern inside only this transparent bridge.
         if (getCrossFilterAlignment()) {
             const bridgeLength = Math.hypot(endX - startX, endY - startY);
             const bridgeAngle = Math.atan2(endY - startY, endX - startX);
 
             context.translate(startX, startY);
             context.rotate(bridgeAngle);
-            context.strokeStyle = "rgba(86, 78, 58, 0.82)";
-            context.lineWidth = 1.5;
-            context.beginPath();
 
-            for (let position = 10; position < bridgeLength; position += 16) {
-                context.moveTo(position - 7, -bridgeWidth * 0.42);
+            context.beginPath();
+            context.rect(0, -bridgeWidth / 2, bridgeLength, bridgeWidth);
+            context.clip();
+
+            // Broad blue bands give the pattern a clear polariscope-like glow.
+            context.globalAlpha = 0.82;
+            context.strokeStyle = "#1e76d5";
+            context.lineWidth = 3;
+            context.beginPath();
+            for (let position = 8; position < bridgeLength + 8; position += 12) {
+                context.moveTo(position - 5, -bridgeWidth * 0.58);
                 context.quadraticCurveTo(
                     position,
                     0,
-                    position + 7,
-                    bridgeWidth * 0.42
+                    position + 5,
+                    bridgeWidth * 0.58
                 );
             }
-
             context.stroke();
 
-            context.strokeStyle = "rgba(238, 248, 224, 0.72)";
+            // A second cyan-blue family of curves makes the stress fringes
+            // intersect clearly instead of appearing as a faint reflection.
+            context.strokeStyle = "#72c8ee";
+            context.lineWidth = 2;
+            context.beginPath();
+            for (let position = -2; position < bridgeLength + 10; position += 14) {
+                context.moveTo(position, bridgeWidth * 0.52);
+                context.quadraticCurveTo(
+                    position + 8,
+                    0,
+                    position + 16,
+                    -bridgeWidth * 0.52
+                );
+            }
+            context.stroke();
+
+            context.strokeStyle = "#b9efff";
+            context.globalAlpha = 0.9;
             context.lineWidth = 1;
             context.beginPath();
-            for (let position = 3; position < bridgeLength; position += 20) {
-                context.moveTo(position, bridgeWidth * 0.38);
-                context.quadraticCurveTo(
-                    position + 5,
-                    0,
-                    position,
-                    -bridgeWidth * 0.38
-                );
+            for (let position = 4; position < bridgeLength; position += 24) {
+                context.moveTo(position - 3, -bridgeWidth * 0.48);
+                context.lineTo(position + 3, bridgeWidth * 0.48);
             }
             context.stroke();
+
+            context.globalAlpha = 1;
         }
 
         context.restore();
