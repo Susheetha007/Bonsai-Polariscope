@@ -73,6 +73,17 @@ function initializeGame() {
         return distance <= crossFilters.tolerance;
     }
 
+    function getFilterRotationHint() {
+        const angle = normalizeAngle(crossFilters.angle);
+        const clockwiseDistance = (crossFilters.targetAngle - angle + 360) % 360;
+        const counterclockwiseDistance = (angle - crossFilters.targetAngle + 360) % 360;
+
+        if (getCrossFilterAlignment()) {
+            return "ALIGNED";
+        }
+        return clockwiseDistance <= counterclockwiseDistance ? "E: turn right" : "Q: turn left";
+    }
+
     function rotateCrossFilters(angleChange) {
         crossFilters.angle = normalizeAngle(crossFilters.angle + angleChange);
     }
@@ -448,6 +459,10 @@ function initializeGame() {
             context.save();
             context.translate(startX, startY);
             context.rotate(bridgeAngle);
+            if (adventureLevel === 1) {
+                context.shadowColor = "rgba(94, 205, 226, 0.75)";
+                context.shadowBlur = 12;
+            }
 
             context.beginPath();
             context.rect(0, -bridgeWidth / 2, bridgeLength, bridgeWidth);
@@ -704,8 +719,13 @@ function initializeGame() {
     // A quiet in-world guide identifies the safe Level 1 route.
     if (adventureLevel === 1) {
         context.save();
-        context.strokeStyle = "rgba(238, 255, 231, 0.88)";
-        context.fillStyle = "rgba(238, 255, 231, 0.96)";
+        const aligned = getCrossFilterAlignment();
+        context.strokeStyle = aligned
+            ? "rgba(137, 229, 226, 0.96)"
+            : "rgba(238, 255, 231, 0.88)";
+        context.fillStyle = aligned
+            ? "rgba(137, 229, 226, 0.96)"
+            : "rgba(238, 255, 231, 0.96)";
         context.lineWidth = 2;
         context.setLineDash([7, 8]);
         context.beginPath();
@@ -728,7 +748,58 @@ function initializeGame() {
         context.fillStyle = "#173e2d";
         context.font = "bold 12px Georgia";
         context.textAlign = "center";
-        context.fillText("ALIGN 45 deg", 0, 0);
+        context.fillText(aligned ? "SAFE ROUTE" : "ALIGN 45 deg", 0, 0);
+        context.restore();
+    }
+
+    // Beginner HUD: keep the objective, filter angle, and alignment result
+    // visible without covering the terrace scene.
+    if (adventureLevel === 1) {
+        context.save();
+        context.translate(18, 18);
+
+        context.fillStyle = "rgba(239, 240, 215, 0.92)";
+        context.fillRect(0, 0, 278, 82);
+        context.strokeStyle = "rgba(49, 93, 66, 0.72)";
+        context.lineWidth = 2;
+        context.strokeRect(1, 1, 276, 80);
+
+        context.fillStyle = "#173e2d";
+        context.textAlign = "left";
+        context.font = "bold 13px Georgia";
+        context.fillText("LEVEL 1  •  GUIDED TERRACE", 14, 20);
+
+        const aligned = getCrossFilterAlignment();
+        context.font = "12px Georgia";
+        context.fillStyle = "#3f5c49";
+        context.fillText(
+            aligned
+                ? "Hidden stress lines revealed"
+                : "Rotate cross-filters to reveal the safe line",
+            14,
+            39
+        );
+
+        context.fillStyle = "#d0d6b8";
+        context.fillRect(14, 50, 250, 8);
+        const dialAngle = normalizeAngle(crossFilters.angle);
+        const angleFromTarget = Math.min(
+            Math.abs(dialAngle - crossFilters.targetAngle),
+            360 - Math.abs(dialAngle - crossFilters.targetAngle)
+        );
+        const progress = Math.max(0, Math.min(1,
+            1 - angleFromTarget / crossFilters.targetAngle
+        ));
+        context.fillStyle = aligned ? "#48a69d" : "#d2b64f";
+        context.fillRect(14, 50, 250 * progress, 8);
+
+        context.font = "bold 11px Georgia";
+        context.fillStyle = aligned ? "#26766f" : "#526b57";
+        context.fillText(
+            `${Math.round(dialAngle)}°  /  45°  •  ${getFilterRotationHint()}`,
+            14,
+            73
+        );
         context.restore();
     }
 
@@ -1011,7 +1082,7 @@ function initializeGame() {
 
         // Recover from a missed platform back on the starting wooden platform.
         if (playerY > canvas.height + 70) {
-            playerX = 620;
+            playerX = adventureLevel === 1 ? 480 : 620;
             playerY = playerStartingPlatformTop;
             playerVerticalVelocity = 0;
             playerIsGrounded = true;
