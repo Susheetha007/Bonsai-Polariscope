@@ -11,6 +11,10 @@ function initializeGame() {
         return;
     }
 
+    // Set the canvas drawing size to 960 × 540 pixels.
+    canvas.width = 960;
+    canvas.height = 540;
+
     // Set a simple bonsai garden-inspired background color.
     context.fillStyle = "#dfe3c5";
     context.fillRect(0, 0, canvas.width, canvas.height);
