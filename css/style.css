@@ -1,0 +1,103 @@
+/* ---------- Basic reset ---------- */
+* {
+    box-sizing: border-box;
+}
+
+/* ---------- Page background ---------- */
+body {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    color: #18372b;
+    font-family: Georgia, "Times New Roman", serif;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(178, 196, 122, 0.15) 0 2px, transparent 3px),
+        radial-gradient(circle at 85% 75%, rgba(224, 207, 151, 0.10) 0 2px, transparent 3px),
+        linear-gradient(145deg, #071c15 0%, #123929 55%, #1d4b35 100%);
+    background-size: 56px 56px, 72px 72px, cover;
+}
+
+/* ---------- Main game area ---------- */
+.game-container {
+    width: min(960px, 100%);
+    padding: 28px;
+    text-align: center;
+    background: rgba(238, 237, 214, 0.94);
+    border: 2px solid #a4ad78;
+    border-radius: 22px;
+    box-shadow:
+        0 18px 40px rgba(3, 18, 12, 0.48),
+        inset 0 0 24px rgba(91, 120, 66, 0.12);
+}
+
+/* ---------- Game title ---------- */
+.game-container h1 {
+    margin: 0 0 22px;
+    color: #173e2d;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    line-height: 1.1;
+    letter-spacing: 0.08em;
+    text-shadow: 0 2px 0 #d8d7b7;
+}
+
+/* ---------- HTML5 canvas ---------- */
+#gameCanvas {
+    display: block;
+    width: 100%;
+    max-width: 900px;
+    aspect-ratio: 16 / 9;
+    margin: 0 auto;
+    background:
+        linear-gradient(135deg, rgba(183, 193, 137, 0.18), rgba(65, 105, 76, 0.10)),
+        #dfe3c5;
+    border: 6px solid #315d42;
+    border-radius: 12px;
+    box-shadow:
+        0 10px 22px rgba(25, 57, 40, 0.30),
+        inset 0 0 18px rgba(22, 55, 38, 0.18);
+}
+
+/* ---------- Game instructions ---------- */
+.instructions {
+    margin: 18px auto 0;
+    padding: 12px 16px;
+    border-top: 1px solid #bcc49a;
+    border-bottom: 1px solid #bcc49a;
+    color: #3f5c49;
+}
+
+.instructions p {
+    margin: 0;
+    font-size: clamp(0.95rem, 2vw, 1.1rem);
+    letter-spacing: 0.02em;
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 600px) {
+    body {
+        align-items: flex-start;
+        padding: 12px;
+    }
+
+    .game-container {
+        padding: 18px 12px;
+        border-radius: 16px;
+    }
+
+    .game-container h1 {
+        margin-bottom: 16px;
+    }
+
+    #gameCanvas {
+        border-width: 4px;
+        border-radius: 8px;
+    }
+
+    .instructions {
+        margin-top: 14px;
+        padding: 10px 8px;
+    }
+}
