@@ -79,6 +79,52 @@ function initializeGame() {
     // Draw a highlight to make the pot look slightly dimensional.
     context.fillStyle = "#ad7350";
     context.fillRect(188, 420, 18, 52);
+
+    // Draw an irregular stone with a soft shadow beneath it.
+    function drawStone(centerX, groundY, width, height, baseColor, highlightColor) {
+        context.save();
+
+        // A soft oval shadow makes the stone look like it rests on the ground.
+        context.fillStyle = "rgba(40, 48, 34, 0.28)";
+        context.beginPath();
+        context.ellipse(centerX + 4, groundY + 3, width * 0.55, height * 0.22, 0, 0, Math.PI * 2);
+        context.fill();
+
+        // Use curved sides to create a natural, uneven stone shape.
+        context.fillStyle = baseColor;
+        context.beginPath();
+        context.moveTo(centerX - width * 0.48, groundY);
+        context.quadraticCurveTo(centerX - width * 0.58, groundY - height * 0.55, centerX - width * 0.22, groundY - height);
+        context.quadraticCurveTo(centerX + width * 0.18, groundY - height * 1.12, centerX + width * 0.48, groundY - height * 0.52);
+        context.quadraticCurveTo(centerX + width * 0.58, groundY - height * 0.12, centerX + width * 0.35, groundY);
+        context.quadraticCurveTo(centerX - width * 0.05, groundY + height * 0.08, centerX - width * 0.48, groundY);
+        context.closePath();
+        context.fill();
+
+        // Add a small lighter area to suggest reflected garden light.
+        context.fillStyle = highlightColor;
+        context.globalAlpha = 0.45;
+        context.beginPath();
+        context.ellipse(
+            centerX - width * 0.14,
+            groundY - height * 0.65,
+            width * 0.20,
+            height * 0.14,
+            -0.25,
+            0,
+            Math.PI * 2
+        );
+        context.fill();
+
+        context.restore();
+    }
+
+    // Place five differently sized grey and brown stones across the garden ground.
+    drawStone(420, 455, 68, 42, "#8f9188", "#d0d1c7");
+    drawStone(520, 490, 92, 54, "#77766f", "#bbbcae");
+    drawStone(650, 438, 56, 34, "#a18e79", "#d5c6b1");
+    drawStone(760, 478, 78, 46, "#7d8580", "#bec4bb");
+    drawStone(860, 420, 48, 30, "#9a7d62", "#cdbda7");
 }
 
 // Run initialization when this JavaScript file loads.
