@@ -15,6 +15,29 @@ function initializeGame() {
     canvas.width = 960;
     canvas.height = 540;
 
+    // The starting wooden platform and player position.
+    const playerPlatformLeft = 560;
+    const playerPlatformRight = 750;
+    let playerX = 620;
+    const playerSpeed = 150;
+    const pressedKeys = {};
+    let previousTime = 0;
+
+    // Listen for left and right arrow keys without allowing page scrolling.
+    window.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            pressedKeys[event.key] = true;
+        }
+    });
+
+    window.addEventListener("keyup", (event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            pressedKeys[event.key] = false;
+        }
+    });
+
     // Redraw the garden scene for each animation frame.
     function drawGarden(time) {
 
@@ -355,8 +378,8 @@ function initializeGame() {
         context.restore();
     }
 
-    // Start the player on the wooden platform before gameplay is added.
-    drawPlayer(620, 280);
+    // Draw the player at the starting position on the wooden platform.
+    drawPlayer(playerX, 280);
 
     // Draw a few small leaves that float gently through the garden.
     function drawMovingLeaves(time) {
@@ -389,6 +412,20 @@ function initializeGame() {
 
     // Keep redrawing the full garden smoothly on every browser frame.
     function animateGarden(time) {
+        // Use elapsed time so movement feels the same on fast and slow screens.
+        const elapsedSeconds = previousTime ? (time - previousTime) / 1000 : 0;
+        previousTime = time;
+
+        if (pressedKeys.ArrowLeft) {
+            playerX -= playerSpeed * elapsedSeconds;
+        }
+        if (pressedKeys.ArrowRight) {
+            playerX += playerSpeed * elapsedSeconds;
+        }
+
+        // Keep the player fully inside the left and right edges of the platform.
+        playerX = Math.max(playerPlatformLeft + 18, Math.min(playerPlatformRight - 18, playerX));
+
         context.clearRect(0, 0, canvas.width, canvas.height);
         drawGarden(time);
         requestAnimationFrame(animateGarden);
