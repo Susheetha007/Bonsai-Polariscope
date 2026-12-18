@@ -1168,6 +1168,25 @@ function initializeGame() {
     if (adventureLevel === 1) {
         context.save();
         const aligned = getCrossFilterAlignment();
+
+        context.fillStyle = "rgba(239, 240, 215, 0.96)";
+        context.strokeStyle = aligned
+            ? "rgba(72, 166, 157, 0.96)"
+            : "rgba(154, 103, 37, 0.96)";
+        context.lineWidth = 2;
+        context.fillRect(300, 116, 360, 38);
+        context.strokeRect(301, 117, 358, 36);
+        context.fillStyle = aligned ? "#26766f" : "#173e2d";
+        context.font = "bold 15px Georgia";
+        context.textAlign = "center";
+        context.fillText(
+            aligned
+                ? "45° ALIGNED — CROSS THE BRIDGE"
+                : "ALIGN CROSS-FILTERS TO 45° BEFORE CROSSING",
+            480,
+            140
+        );
+
         context.strokeStyle = aligned
             ? "rgba(137, 229, 226, 0.96)"
             : "rgba(238, 255, 231, 0.88)";
