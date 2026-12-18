@@ -1289,6 +1289,32 @@ function initializeGame() {
 
     drawCrossFilterDial();
 
+    const levelCompleted = adventureLevel === 1
+        ? levelOneCompleted
+        : levelTwoCompleted;
+
+    if (levelCompleted) {
+        context.save();
+        context.fillStyle = "rgba(7, 28, 21, 0.72)";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.fillStyle = "rgba(239, 240, 215, 0.98)";
+        context.strokeStyle = "#72cfc1";
+        context.lineWidth = 5;
+        context.fillRect(248, 176, 464, 188);
+        context.strokeRect(251, 179, 458, 182);
+
+        context.textAlign = "center";
+        context.fillStyle = "#173e2d";
+        context.font = "bold 20px Georgia";
+        context.fillText("LEVEL " + adventureLevel + " COMPLETED", 480, 232);
+        context.font = "bold 42px Georgia";
+        context.fillText("LEVEL COMPLETED", 480, 282);
+        context.font = "16px Georgia";
+        context.fillText("Press 1 or 2 to select a level  •  Press R to replay", 480, 326);
+        context.restore();
+    }
+
     // Draw a small patch of pointed grass blades.
     function drawGrassPatch(centerX, groundY, bladeCount, width, height) {
         context.save();
