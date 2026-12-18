@@ -189,7 +189,7 @@ function initializeGame() {
             return "NONE - Level 1 route";
         }
 
-        const names = ["RED", "YELLOW", "CYAN"];
+        const names = ["RED", "AMBER", "CYAN"];
         const activeNames = new Set();
         for (const bridge of getActiveBridgePaths()) {
             const barriers = getLevelTwoBarrierPositions(
