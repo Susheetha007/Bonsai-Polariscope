@@ -52,6 +52,7 @@ function initializeGame() {
     let levelOneSafeCrossingStarted = false;
     let levelOneCompleted = false;
     let levelTwoCompleted = false;
+    let levelTwoNodeProgress = 0;
     let gameOver = false;
     let branchKnotCollision = false;
     let colorBarrierCollision = false;
@@ -158,7 +159,29 @@ function initializeGame() {
         if (!getCrossFilterAlignment()) {
             return "BLOCKED - align 45°";
         }
-        return "OPEN - avoid red and yellow barriers";
+        if (levelTwoNodeProgress === 0) {
+            return "OPEN - cross to NODE 1";
+        }
+        if (levelTwoNodeProgress === 1) {
+            return "OPEN - cross to NODE 2";
+        }
+        return "OPEN - reach DESTINATION";
+    }
+
+    function getLevelTwoNodeProgressText() {
+        if (adventureLevel !== 2) {
+            return "NONE - Level 1";
+        }
+        if (levelTwoCompleted) {
+            return "COMPLETED - 2 / 2 nodes";
+        }
+        if (levelTwoNodeProgress === 0) {
+            return "0 / 2 nodes - NODE 1";
+        }
+        if (levelTwoNodeProgress === 1) {
+            return "1 / 2 nodes - NODE 2";
+        }
+        return "2 / 2 nodes - DESTINATION";
     }
 
     function getVisibleBarrierStatus(time) {
@@ -195,6 +218,7 @@ function initializeGame() {
             filterAlignment: aligned ? "ALIGNED" : "MISALIGNED",
             stressPatterns: aligned ? "VISIBLE" : "HIDDEN",
             safePath: getSafePathStatus(),
+            nodeProgress: getLevelTwoNodeProgressText(),
             colorBarriers: getVisibleBarrierStatus(time),
             branchKnots: branchKnotCollision
                 ? "COLLISION - player reset"
@@ -300,11 +324,13 @@ function initializeGame() {
             } else {
                 levelTwoCompleted = false;
             }
+            levelTwoNodeProgress = 0;
         },
         restart: () => window.bonsaiPolariscope.setLevel(adventureLevel),
         getLevel: () => adventureLevel,
         isLevelOneCompleted: () => levelOneCompleted,
         isLevelTwoCompleted: () => levelTwoCompleted,
+        getLevelTwoNodeProgress: () => levelTwoNodeProgress,
         isGameOver: () => gameOver,
         areBranchKnotsActive: () => adventureLevel === 2,
         getHudState: () => getHudState(
@@ -1222,12 +1248,12 @@ function initializeGame() {
         context.fillStyle = adventureLevel === 1
             ? "rgba(239, 240, 215, 0.94)"
             : "rgba(30, 66, 49, 0.94)";
-        context.fillRect(0, 0, 330, 154);
+        context.fillRect(0, 0, 330, 172);
         context.strokeStyle = adventureLevel === 1
             ? "rgba(49, 93, 66, 0.72)"
             : "rgba(190, 224, 194, 0.78)";
         context.lineWidth = 2;
-        context.strokeRect(1, 1, 328, 152);
+        context.strokeRect(1, 1, 328, 170);
 
         context.textAlign = "left";
         context.fillStyle = adventureLevel === 1 ? "#173e2d" : "#edf2dc";
@@ -1259,6 +1285,12 @@ function initializeGame() {
                     : (adventureLevel === 1 ? "#9a6725" : "#f0c45c")
             },
             {
+                text: `NODE PROGRESS: ${hud.nodeProgress}`,
+                color: adventureLevel === 1
+                    ? "#526b57"
+                    : (levelTwoCompleted ? "#91ded1" : "#dce9ca")
+            },
+            {
                 text: `COLOR BARRIERS: ${hud.colorBarriers}`,
                 color: adventureLevel === 1
                     ? "#526b57"
@@ -1284,7 +1316,7 @@ function initializeGame() {
         });
 
         context.fillStyle = adventureLevel === 1 ? "#d0d6b8" : "#a8b69b";
-        context.fillRect(14, 136, 302, 7);
+        context.fillRect(14, 158, 302, 7);
         context.fillStyle = aligned
             ? "#48a69d"
             : "#d2b64f";
@@ -1294,7 +1326,7 @@ function initializeGame() {
         );
         context.fillRect(
             14,
-            136,
+            158,
             302 * Math.max(0, 1 - angleDistance / 45),
             7
         );
@@ -1649,11 +1681,23 @@ function initializeGame() {
             levelOneCompleted = true;
         }
 
+        if (adventureLevel === 2 && !gameOver && playerIsGrounded) {
+            if (levelTwoNodeProgress === 0 &&
+                playerY === 280 &&
+                playerX >= 530 &&
+                playerX <= 720) {
+                levelTwoNodeProgress = 1;
+            } else if (levelTwoNodeProgress === 1 &&
+                playerY === 205 &&
+                playerX >= 730 &&
+                playerX <= 900) {
+                levelTwoNodeProgress = 2;
+            }
+        }
+
         if (adventureLevel === 2 &&
             !gameOver &&
-            playerY === 205 &&
-            playerX >= 730 &&
-            playerX <= 900 &&
+            levelTwoNodeProgress === 2 &&
             playerIsGrounded &&
             getCrossFilterAlignment()) {
             levelTwoCompleted = true;
