@@ -54,6 +54,7 @@ function initializeGame() {
     let levelTwoCompleted = false;
     let levelTwoNodeProgress = 0;
     let gameOver = false;
+    let gameOverReason = "";
     let branchKnotCollision = false;
     let colorBarrierCollision = false;
     let branchKnotCollisionUntil = 0;
@@ -318,6 +319,7 @@ function initializeGame() {
             branchKnotCollisionUntil = 0;
             colorBarrierCollisionUntil = 0;
             gameOver = false;
+            gameOverReason = "";
             if (adventureLevel === 1) {
                 levelOneSafeCrossingStarted = false;
                 levelOneCompleted = false;
@@ -1443,6 +1445,8 @@ function initializeGame() {
         context.font = "bold 18px Georgia";
         context.fillText("YOU LOST", 480, 282);
         context.font = "16px Georgia";
+        context.fillText(gameOverReason, 480, 302);
+        context.font = "16px Georgia";
         context.fillText("Press R to restart Level " + adventureLevel, 480, 318);
         context.restore();
     }
@@ -1637,6 +1641,7 @@ function initializeGame() {
                         branchKnotCollision = true;
                         branchKnotCollisionUntil = time + 900;
                         gameOver = true;
+                        gameOverReason = "LOST — COLLISION WITH LEVEL 2 BRANCH KNOT";
                         break;
                     }
                 }
@@ -1664,6 +1669,9 @@ function initializeGame() {
                             colorBarrierCollision = true;
                             colorBarrierCollisionUntil = time + 900;
                             gameOver = true;
+                            if (gameOverReason === "") {
+                                gameOverReason = "LOST — COLLISION WITH LEVEL 2 BARRIER";
+                            }
                             break;
                         }
                     }
@@ -1749,6 +1757,9 @@ function initializeGame() {
         // Recover from a missed platform back on the starting wooden platform.
         if (playerY > canvas.height + 70) {
             gameOver = true;
+            if (gameOverReason === "") {
+                gameOverReason = "LOST — YOU FELL";
+            }
         }
 
         context.clearRect(0, 0, canvas.width, canvas.height);
