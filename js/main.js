@@ -52,6 +52,7 @@ function initializeGame() {
     let levelOneSafeCrossingStarted = false;
     let levelOneCompleted = false;
     let levelTwoCompleted = false;
+    let gameOver = false;
     let branchKnotCollision = false;
     let colorBarrierCollision = false;
     let branchKnotCollisionUntil = 0;
@@ -292,6 +293,7 @@ function initializeGame() {
             colorBarrierCollision = false;
             branchKnotCollisionUntil = 0;
             colorBarrierCollisionUntil = 0;
+            gameOver = false;
             if (adventureLevel === 1) {
                 levelOneSafeCrossingStarted = false;
                 levelOneCompleted = false;
@@ -299,9 +301,11 @@ function initializeGame() {
                 levelTwoCompleted = false;
             }
         },
+        restart: () => window.bonsaiPolariscope.setLevel(adventureLevel),
         getLevel: () => adventureLevel,
         isLevelOneCompleted: () => levelOneCompleted,
         isLevelTwoCompleted: () => levelTwoCompleted,
+        isGameOver: () => gameOver,
         areBranchKnotsActive: () => adventureLevel === 2,
         getHudState: () => getHudState(
             typeof performance !== "undefined" ? performance.now() : 0
@@ -310,6 +314,10 @@ function initializeGame() {
 
     // Listen for movement and jump keys without allowing page scrolling.
     window.addEventListener("keydown", (event) => {
+        if (event.code === "KeyR") {
+            event.preventDefault();
+            window.bonsaiPolariscope.restart();
+        }
         if (event.code === "Digit1" || event.code === "Digit2") {
             event.preventDefault();
             window.bonsaiPolariscope.setLevel(
@@ -1342,6 +1350,28 @@ function initializeGame() {
 
     drawCrossFilterDial();
 
+    if (gameOver) {
+        context.save();
+        context.fillStyle = "rgba(7, 28, 21, 0.78)";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.fillStyle = "rgba(239, 240, 215, 0.96)";
+        context.strokeStyle = "#ef3f45";
+        context.lineWidth = 4;
+        context.fillRect(280, 190, 400, 160);
+        context.strokeRect(282, 192, 396, 156);
+
+        context.fillStyle = "#173e2d";
+        context.textAlign = "center";
+        context.font = "bold 38px Georgia";
+        context.fillText("GAME OVER", 480, 246);
+        context.font = "bold 18px Georgia";
+        context.fillText("YOU LOST", 480, 282);
+        context.font = "16px Georgia";
+        context.fillText("Press R to restart Level " + adventureLevel, 480, 318);
+        context.restore();
+    }
+
     // Draw a small patch of pointed grass blades.
     function drawGrassPatch(centerX, groundY, bladeCount, width, height) {
         context.save();
@@ -1489,6 +1519,13 @@ function initializeGame() {
         branchKnotCollision = time < branchKnotCollisionUntil;
         colorBarrierCollision = time < colorBarrierCollisionUntil;
 
+        if (gameOver) {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            drawGarden(time);
+            requestAnimationFrame(animateGarden);
+            return;
+        }
+
         if (pressedKeys.ArrowLeft) {
             playerX -= playerSpeed * elapsedSeconds;
         }
@@ -1524,10 +1561,7 @@ function initializeGame() {
                     if (collisionDistance < knot.radius + 14) {
                         branchKnotCollision = true;
                         branchKnotCollisionUntil = time + 900;
-                        playerX = 410;
-                        playerY = playerStartingPlatformTop;
-                        playerVerticalVelocity = 0;
-                        playerIsGrounded = true;
+                        gameOver = true;
                         break;
                     }
                 }
@@ -1554,10 +1588,7 @@ function initializeGame() {
                         if (collisionDistance < 18) {
                             colorBarrierCollision = true;
                             colorBarrierCollisionUntil = time + 900;
-                            playerX = 410;
-                            playerY = playerStartingPlatformTop;
-                            playerVerticalVelocity = 0;
-                            playerIsGrounded = true;
+                            gameOver = true;
                             break;
                         }
                     }
@@ -1612,12 +1643,14 @@ function initializeGame() {
         }
 
         if (levelOneSafeCrossingStarted &&
+            !gameOver &&
             isPlayerOnLevelOneDestination() &&
             getCrossFilterAlignment()) {
             levelOneCompleted = true;
         }
 
         if (adventureLevel === 2 &&
+            !gameOver &&
             playerY === 205 &&
             playerX >= 730 &&
             playerX <= 900 &&
@@ -1628,10 +1661,7 @@ function initializeGame() {
 
         // Recover from a missed platform back on the starting wooden platform.
         if (playerY > canvas.height + 70) {
-            playerX = adventureLevel === 1 ? 480 : 410;
-            playerY = playerStartingPlatformTop;
-            playerVerticalVelocity = 0;
-            playerIsGrounded = true;
+            gameOver = true;
         }
 
         context.clearRect(0, 0, canvas.width, canvas.height);
